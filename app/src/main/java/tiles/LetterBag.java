@@ -110,5 +110,34 @@ public class LetterBag {
         return bag.isEmpty();
     }
 
+    public int getTileCount() {
+        return bag.size();
+    }
 
+    /**
+     * Replaces specified tiles from a player's hand with newly drawn tiles from the bag,
+     * then returns the old tiles back to the bag and shuffles.
+     */
+    public void replaceTiles(Player player, List<LetterTile> tilesToReplace) {
+        if (player == null) throw new IllegalArgumentException("Player cannot be null");
+        if (tilesToReplace == null || tilesToReplace.isEmpty()) {
+            throw new IllegalArgumentException("Must specify at least one tile to replace");
+        }
+        if (bag.size() < tilesToReplace.size()) {
+            throw new EmptyBagException("Not enough tiles in bag to exchange (bag has " + bag.size() + ", requested " + tilesToReplace.size() + ")");
+        }
+        if (!player.hasTiles(tilesToReplace)) {
+            throw new IllegalArgumentException("Player does not possess the requested tiles to replace");
+        }
+
+        player.removeTilesFromHand(tilesToReplace);
+        try {
+            drawTiles(player);
+            returnTile(tilesToReplace);
+        } catch (Exception e) {
+            player.addTilesToHand(tilesToReplace);
+            if (e instanceof RuntimeException re) throw re;
+            throw new RuntimeException("Error during tile replacement", e);
+        }
+    }
 }

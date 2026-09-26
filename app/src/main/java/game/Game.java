@@ -2,6 +2,7 @@ package game;
 
 import board.GameBoard;
 import exceptions.GameInitializationException;
+import exceptions.InvalidMoveException;
 import exceptions.InvalidTileException;
 import exceptions.NoTilesPlayedException;
 import player.Player;
@@ -20,12 +21,18 @@ public class Game {
     private Player p2;
     private int p1Score;
     private int p2Score;
+    private Player currentPlayer;
+    private int consecutivePasses = 0;
+    public static final int MAX_CONSECUTIVE_PASSES = 6;
 
     public Game(Player p1, Player p2) {
         setPlayers(p1, p2);
         this.board = new GameBoard();
         this.p1Score = 0;
         this.p2Score = 0;
+        this.currentPlayer = this.p1;
+        letterBag.drawTiles(p1);
+        letterBag.drawTiles(p2);
     }
 
     public GameBoard getBoard() {
@@ -66,22 +73,94 @@ public class Game {
         this.p2Score += points;
     }
 
-    public int placeTiles(Submission submission) {
+    public Player getCurrentPlayer() {
+        return currentPlayer;
+    }
+
+    public int getConsecutivePasses() {
+        return consecutivePasses;
+    }
+
+    public void switchTurn() {
+        currentPlayer = (currentPlayer == p1) ? p2 : p1;
+    }
+
+    public boolean isGameOver() {
+        if (consecutivePasses >= MAX_CONSECUTIVE_PASSES) {
+            return true;
+        }
+        if (letterBag.isEmpty() && (p1.getHand().isEmpty() || p2.getHand().isEmpty())) {
+            return true;
+        }
+        return false;
+    }
+
+    public Player getWinner() {
+        if (p1Score > p2Score) return p1;
+        if (p2Score > p1Score) return p2;
+        return null;
+    }
+
+    public int playTurn(Submission submission) {
+        if (isGameOver()) {
+            throw new InvalidMoveException("Game is over");
+        }
         if (submission == null || submission.tiles() == null || submission.tiles().isEmpty()) {
             throw new NoTilesPlayedException();
         }
-        return board.placeWord(submission);
+        if (!currentPlayer.hasTiles(submission.tiles())) {
+            throw new InvalidMoveException("Player does not have the required tiles in hand");
+        }
+
+        List<LetterTile> tiles = submission.tiles();
+        currentPlayer.removeTilesFromHand(tiles);
+
+        int score;
+        try {
+            score = board.placeWord(submission);
+        } catch (RuntimeException e) {
+            // If a move is invalid, the tiles go back to their hands.
+            currentPlayer.addTilesToHand(tiles);
+            throw e;
+        }
+
+        currentPlayer.addScore(score);
+        if (currentPlayer == p1) {
+            p1Score = currentPlayer.getScore();
+        } else {
+            p2Score = currentPlayer.getScore();
+        }
+
+        if (!letterBag.isEmpty()) {
+            letterBag.drawTiles(currentPlayer);
+        }
+
+        consecutivePasses = 0;
+        switchTurn();
+        return score;
     }
 
-    public int placeTiles(List<LetterTile> letters, int row, int col, mechanics.pieceplacement.Direction direction) {
-        return placeTiles(new Submission(letters, row, col, direction));
+    public void passTurn() {
+        if (isGameOver()) {
+            throw new InvalidMoveException("Game is over");
+        }
+        consecutivePasses++;
+        switchTurn();
     }
 
-    public int placeTiles(List<LetterTile> letters, int row, int col) {
-        return placeTiles(letters, row, col, mechanics.pieceplacement.Direction.HORIZONTAL);
+    public void replaceTiles(List<LetterTile> tilesToReplace) {
+        if (isGameOver()) {
+            throw new InvalidMoveException("Game is over");
+        }
+        if (tilesToReplace == null || tilesToReplace.isEmpty()) {
+            throw new IllegalArgumentException("Must select at least one tile to replace");
+        }
+        if (!currentPlayer.hasTiles(tilesToReplace)) {
+            throw new InvalidMoveException("Player does not have the specified tiles to replace");
+        }
+
+        letterBag.replaceTiles(currentPlayer, tilesToReplace);
+        consecutivePasses = 0;
+        switchTurn();
     }
-
-
-
-
 }
