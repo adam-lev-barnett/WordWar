@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="board.GameBoardTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-09-28T17:17:33.387Z" hostname="Adams-MacBook-Air-3.local" time="0.069">
+  <properties/>
+  <testcase name="testVerticalMoveAndHorizontalCrossWord" classname="board.GameBoardTest" time="0.063"/>
+  <testcase name="testFirstMoveDoubleWordScoreOnCenter" classname="board.GameBoardTest" time="0.001"/>
+  <testcase name="testInvalidMoveThrowsExceptionOnPlaceWord" classname="board.GameBoardTest" time="0.0"/>
+  <testcase name="testBridgeExistingTileInBetween" classname="board.GameBoardTest" time="0.001"/>
+  <testcase name="testFirstMoveMustCoverCenter" classname="board.GameBoardTest" time="0.0"/>
+  <testcase name="testCrossWordDetectionAndDualBonusScoring" classname="board.GameBoardTest" time="0.0"/>
+  <testcase name="testDoubleWordAppliedToBothWords" classname="board.GameBoardTest" time="0.001"/>
+  <testcase name="testBingoBonus" classname="board.GameBoardTest" time="0.0"/>
+  <testcase name="testExistingTilesDoNotReactivateBonuses" classname="board.GameBoardTest" time="0.0"/>
+  <testcase name="testGapBetweenPlacedTilesWithoutExistingTileFails" classname="board.GameBoardTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

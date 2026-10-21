@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="game.GameTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-09-28T17:17:33.459Z" hostname="Adams-MacBook-Air-3.local" time="0.005">
+  <properties/>
+  <testcase name="testInvalidMoveRestoresTilesToHand" classname="game.GameTest" time="0.002"/>
+  <testcase name="testReplaceTilesEndsTurn" classname="game.GameTest" time="0.0"/>
+  <testcase name="testPlayTurnWithInBetweenTile" classname="game.GameTest" time="0.0"/>
+  <testcase name="testReplaceTilesFailsIfPlayerLacksTiles" classname="game.GameTest" time="0.0"/>
+  <testcase name="testMoveFailsIfPlayerLacksTiles" classname="game.GameTest" time="0.001"/>
+  <testcase name="testInitialGameStateAndHands" classname="game.GameTest" time="0.0"/>
+  <testcase name="testSixConsecutivePassesEndsGame" classname="game.GameTest" time="0.0"/>
+  <testcase name="testPassTurn" classname="game.GameTest" time="0.0"/>
+  <testcase name="testValidMoveReplenishesHandAndSwitchesTurn" classname="game.GameTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

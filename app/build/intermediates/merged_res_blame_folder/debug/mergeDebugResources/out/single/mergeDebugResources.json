@@ -1,0 +1,10 @@
+[
+    {
+        "merged": "org.words.wordwar.app-debug-31:/layout_activity_main.xml.flat",
+        "source": "org.words.wordwar.app-main-33:/layout/activity_main.xml"
+    },
+    {
+        "merged": "/Users/adambarnett/.gradle/daemon/9.6.0/org.words.wordwar.app-debug-31:/layout_activity_main.xml.flat",
+        "source": "/Users/adambarnett/.gradle/daemon/9.6.0/org.words.wordwar.app-main-33:/layout/activity_main.xml"
+    }
+]
