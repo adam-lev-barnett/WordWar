@@ -1,0 +1,51 @@
+.square {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  font-size: clamp(0.5rem, 1.2vw, 0.75rem);
+  font-weight: 700;
+  text-align: center;
+  background-color: var(--square-plain);
+  transition: background-color 0.15s ease, transform 0.1s ease;
+  overflow: hidden;
+}
+
+.isOver {
+  outline: 2px dashed #000;
+  outline-offset: -2px;
+  background-color: rgba(255, 255, 255, 0.85);
+}
+
+.plain {
+  background-color: var(--square-plain);
+}
+
+.doubleLetter {
+  background-color: var(--square-dl);
+  color: #0d3b66;
+}
+
+.tripleLetter {
+  background-color: var(--square-tl);
+  color: #ffffff;
+}
+
+.doubleWord {
+  background-color: var(--square-dw);
+  color: #582f0e;
+}
+
+.tripleWord {
+  background-color: var(--square-tw);
+  color: #ffffff;
+}
+
+.label {
+  pointer-events: none;
+  line-height: 1.1;
+  text-transform: uppercase;
+  font-size: 0.65em;
+  padding: 1px;
+}

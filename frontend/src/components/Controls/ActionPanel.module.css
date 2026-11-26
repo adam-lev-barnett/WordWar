@@ -1,0 +1,55 @@
+.actionPanel {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  width: min(90vw, 650px);
+  margin: 12px auto 24px;
+}
+
+.button {
+  padding: 10px 20px;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.playButton {
+  background-color: var(--success);
+  color: #fff;
+}
+
+.playButton:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.revertButton {
+  background-color: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+}
+
+.revertButton:hover:not(:disabled) {
+  background-color: #e9ecef;
+}
+
+.passButton {
+  background-color: var(--danger);
+  color: #fff;
+}
+
+.passButton:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}

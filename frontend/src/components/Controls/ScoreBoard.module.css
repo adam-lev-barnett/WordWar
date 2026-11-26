@@ -1,0 +1,62 @@
+.scoreBoard {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: min(90vw, 650px);
+  margin: 0 auto 12px;
+  padding: 12px 18px;
+  background-color: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.playerBox {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.active {
+  background-color: rgba(67, 97, 238, 0.1);
+  border: 1px solid var(--primary);
+}
+
+.playerName {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.scoreValue {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1;
+}
+
+.turnIndicator {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.turnBadge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 4px 10px;
+  background-color: var(--primary);
+  color: #fff;
+  border-radius: 12px;
+}
+
+.statusMessage {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
