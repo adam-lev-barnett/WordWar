@@ -36,8 +36,10 @@ public class BoardSquare {
         return tile;
     }
 
+    /** Places a tile on this square, or clears it when tile is null. Keeps filled in sync. */
     public void setTile(LetterTile tile) {
         this.tile = tile;
+        this.filled = tile != null;
     }
 
     @Override

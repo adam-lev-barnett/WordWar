@@ -5,12 +5,15 @@ import exceptions.InvalidMoveException;
 import mechanics.dictionary.Dictionary;
 import mechanics.pieceplacement.Direction;
 import mechanics.turn.Submission;
-import mechanics.turn.scoring.ScoreCalculator;
-import tiles.LetterTile;
+import mechanics.turn.TilePlacement;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static board.BoardSquareEffect.*;
 
@@ -148,16 +151,17 @@ public class GameBoard {
         gameBoard[7][13] = new BoardSquare(PLAIN);
         gameBoard[7][14] = new BoardSquare(REMOVE_WORD);
 
-        // Mirror top of board
+        // Mirror top of board. Each square needs its own BoardSquare object: copying the row array
+        // would share squares between mirrored rows, so a tile placed on row 8 would also appear on row 6.
         int j = 6;
         for (int i = 8; i < gameBoard.length && j >= 0; i++) {
-            gameBoard[i] = Arrays.copyOf(gameBoard[j], gameBoard[j].length);
+            for (int k = 0; k < gameBoard[j].length; k++) {
+                gameBoard[i][k] = new BoardSquare(gameBoard[j][k].getEffect());
+            }
             j--;
         }
 
     }
-
-
 
 
     // Test to make sure that the gameboard is constructed properly
@@ -172,139 +176,177 @@ public class GameBoard {
         return sb.toString();
     }
 
+    /**
+     * Places a submission's tiles and checks every word they form, validating as it goes.
+     * If the move is valid, the tiles stay on the board. If not, they're rolled back,
+     * leaving the board exactly as it was.
+     */
     public boolean validateMove(Submission submission) {
+        if (submission == null || submission.placements().isEmpty()) return false;
 
-        if (submission == null) return false;
+        Direction direction;
+        try {
+            direction = getMoveDirection(submission);
+        } catch (InvalidMoveException e) {
+            return false;
+        }
 
-        int row = submission.row();
-        int col = submission.col();
-        // Can't play tiles beyond bounds of board
-        if (gameBoard[0].length - row < 0 && gameBoard.length - col < 0) return false;
+        List<BoardPosition> placed = submission.positions();
+        setTiles(submission.placements());
+        boolean valid = false;
+        try {
+            List<FormedWord> words = findFormedWords(placed, direction);
+            valid = !words.isEmpty()
+                    && words.stream().allMatch(word -> Dictionary.INSTANCE.validateWord(word.text()));
 
-        if (Dictionary.INSTANCE.validateWord(buildWord(submission))) {
-            /*  Initialize list of covered bonus effects to send to score calculator to process
-                Each effect list index corresponds to the index of the tile placed on it
-             */
-            List<BoardSquareEffect> accumulatedEffects = new ArrayList<>();
-            if (submission.direction() == Direction.HORIZONTAL) {
-                int currentCol = col;
-                for (LetterTile tile : submission.tiles()) {
-                    gameBoard[row][col].setTile(tile);
-                    accumulatedEffects.add(gameBoard[row][col].getEffect());
-                    currentCol++;
-                }
-            }
-
-            int score = ScoreCalculator.INSTANCE.calculateScore(submission, accumulatedEffects);
+            // TODO: score each word in `words`
+            return valid;
+        } finally {
+            // Runs on invalid words and on any exception, so a failed move never leaves tiles behind
+            if (!valid) removeTiles(placed);
         }
     }
 
+    /** Puts a submission's tiles on the board. Throws InvalidMoveException if the placements aren't a legal shape. */
     public void placeWord(Submission submission) {
-        int row = submission.row();
-        int col = submission.col();
-        // Surround with try/catch so that we can validate as we go but roll back everything if it doesn't work
-        if (submission.direction() == Direction.HORIZONTAL) {
-            if (submission.tiles().size() >= gameBoard[0].length) throw new InvalidMoveException("Move will exceed board bounds");
-            for (LetterTile tile : submission.tiles()) {
-                gameBoard[row][col].setTile(tile);
-                col++;
-            }
-        }
-        else {
-            if (submission.tiles().size() >= gameBoard.length) throw new InvalidMoveException("Move will exceed board bounds");
-            for (LetterTile tile : submission.tiles()) {
-                gameBoard[row][col].setTile(tile);
-                row++;
-            }
-        }
+        getMoveDirection(submission);
+        setTiles(submission.placements());
     }
 
-    private String buildWord(Submission submission) {
-        int row = submission.row();
-        int col = submission.col();
-        int numTiles = submission.tiles().size();
+    /**
+     * Walks the board to find every word a move creates. The placed tiles must already be on the board.
+     *
+     * 1. Main word: one walk along the move's direction. Every placed tile is in that same line with no
+     *    empty gaps, so walking from the first one covers them all, plus any existing tiles between or around them.
+     * 2. Cross words: one walk per placed tile in the perpendicular direction, which finds the words
+     *    each tile makes with tiles already above/below it (horizontal move) or left/right of it (vertical move).
+     *
+     * Walking each tile only in the cross direction is what knowing the move's direction saves us:
+     * the main-direction walk is done once instead of once per tile.
+     * Runs of a single letter aren't words, so they're skipped.
+     */
+    private List<FormedWord> findFormedWords(List<BoardPosition> placed, Direction direction) {
+        List<FormedWord> words = new ArrayList<>();
 
+        FormedWord mainWord = walkWord(placed.get(0), direction);
+        if (mainWord.length() > 1) words.add(mainWord);
+
+        Direction crossDirection = direction.perpendicular();
+        for (BoardPosition position : placed) {
+            FormedWord crossWord = walkWord(position, crossDirection);
+            if (crossWord.length() > 1) words.add(crossWord);
+        }
+
+        return words;
+    }
+
+    /** Finds the full word running through a filled square in the given direction. */
+    private FormedWord walkWord(BoardPosition position, Direction direction) {
+        BoardPosition start = getStartOfWord(position, direction);
+        BoardPosition end = getEndOfWord(position, direction);
+
+        List<BoardPosition> positions = new ArrayList<>();
         StringBuilder sb = new StringBuilder();
-
-        // Beginning of word
-        sb.append(getStartOfWord(row, col, submission.direction()));
-
-        // Tiles
-        for (LetterTile tile : submission.tiles()) {
-            sb.append(tile.getLetter());
+        BoardPosition current = start;
+        while (true) {
+            positions.add(current);
+            sb.append(getSquare(current).getTile().getLetter());
+            if (current.equals(end)) break;
+            current = current.next(direction);
         }
 
-        // End of word
-        if (submission.direction() == Direction.HORIZONTAL) sb.append(getEndOfWord(row, col + numTiles, submission.direction()));
-        else sb.append(getEndOfWord(row + numTiles, col, submission.direction()));
-
-        return sb.toString();
+        return new FormedWord(sb.toString(), direction, positions);
     }
 
-        /* Need to:
-            1. Append front of word
-            2. Append back of word
-         */
-
-
-    private String getStartOfWord(int row, int col, Direction direction) {
-
+    /** Walks backward (left or up) from a filled square to the first letter of its word. */
+    private BoardPosition getStartOfWord(BoardPosition position, Direction direction) {
         if (direction == null) throw new InvalidMoveException("Direction cannot be null");
-        StringBuilder sb = new StringBuilder();
 
-        if (direction == Direction.HORIZONTAL) {
-            int currentCol = col;
-            while (currentCol > 0 && gameBoard[row][currentCol].isFilled()) {
-                sb.append(gameBoard[row][currentCol].getTile().getLetter());
-                currentCol--;
-            }
+        BoardPosition current = position;
+        while (isFilled(current.previous(direction))) {
+            current = current.previous(direction);
         }
-        else {
-            int currentRow = row;
-            while (currentRow > 0 && gameBoard[currentRow][col].isFilled()) {
-                sb.append(gameBoard[currentRow][col].getTile().getLetter());
-                currentRow--;
-            }
-        }
-
-        // Because we backtracked the tiles, we need to reverse the string builder so that the word is built properly
-        sb.reverse();
-        return sb.toString();
+        return current;
     }
 
-    private String getEndOfWord(int row, int col, Direction direction) {
-
+    /** Walks forward (right or down) from a filled square to the last letter of its word. */
+    private BoardPosition getEndOfWord(BoardPosition position, Direction direction) {
         if (direction == null) throw new InvalidMoveException("Direction cannot be null");
-        if (row < 0 ||
-            row >= gameBoard.length ||
-            col < 0 ||
-            col >= gameBoard[row].length)
-            throw new InvalidMoveException("Invalid row or column"
-        );
 
-        StringBuilder sb = new StringBuilder();
+        BoardPosition current = position;
+        while (isFilled(current.next(direction))) {
+            current = current.next(direction);
+        }
+        return current;
+    }
 
-        if (direction == Direction.HORIZONTAL) {
-            int currentCol = col;
-            while (currentCol < gameBoard[row].length && gameBoard[row][currentCol].isFilled()) {
-                sb.append(gameBoard[row][currentCol].getTile().getLetter());
-                currentCol++;
+    /**
+     * Checks that a submission's placements are a legal shape and returns the direction they run in.
+     * Throws InvalidMoveException unless:
+     *   - every tile is on the board, on an empty square, and no two tiles share a square;
+     *   - all tiles are in one row (horizontal) or one column (vertical);
+     *   - there are no empty squares between them. Squares holding existing tiles are fine: the player
+     *     plays around those letters (they still count in the word), never over them.
+     * A single tile is treated as horizontal. Either works, since the cross-direction walk finds the vertical word.
+     */
+    private Direction getMoveDirection(Submission submission) {
+        List<BoardPosition> positions = submission.positions();
+        if (positions.isEmpty()) throw new InvalidMoveException("No tiles placed");
+
+        Set<BoardPosition> placed = new HashSet<>();
+        for (BoardPosition position : positions) {
+            if (!isOnBoard(position)) throw new InvalidMoveException("Tile placed off the board");
+            if (getSquare(position).isFilled()) throw new InvalidMoveException("Square is already occupied");
+            if (!placed.add(position)) throw new InvalidMoveException("Two tiles placed on the same square");
+        }
+
+        BoardPosition first = positions.get(0);
+        Direction direction;
+        if (positions.stream().allMatch(p -> p.row() == first.row())) direction = Direction.HORIZONTAL;
+        else if (positions.stream().allMatch(p -> p.col() == first.col())) direction = Direction.VERTICAL;
+        else throw new InvalidMoveException("Tiles must be in a single row or column");
+
+        Comparator<BoardPosition> alongLine = direction == Direction.HORIZONTAL
+                ? Comparator.comparingInt(BoardPosition::col)
+                : Comparator.comparingInt(BoardPosition::row);
+        BoardPosition start = Collections.min(positions, alongLine);
+        BoardPosition end = Collections.max(positions, alongLine);
+        for (BoardPosition current = start; !current.equals(end); current = current.next(direction)) {
+            if (!placed.contains(current) && !getSquare(current).isFilled()) {
+                throw new InvalidMoveException("Tiles can't have empty squares between them");
             }
         }
-        else {
-            int currentRow = row;
-            while (currentRow < gameBoard.length && gameBoard[currentRow][col].isFilled()) {
-                sb.append(gameBoard[currentRow][col].getTile().getLetter());
-                currentRow++;
-            }
-        }
 
-        return sb.toString();
+        return direction;
+    }
+
+    private void setTiles(List<TilePlacement> placements) {
+        for (TilePlacement placement : placements) {
+            getSquare(placement.position()).setTile(placement.tile());
+        }
+    }
+
+    private void removeTiles(List<BoardPosition> positions) {
+        for (BoardPosition position : positions) {
+            getSquare(position).setTile(null);
+        }
+    }
+
+    private BoardSquare getSquare(BoardPosition position) {
+        return gameBoard[position.row()][position.col()];
+    }
+
+    private boolean isOnBoard(BoardPosition position) {
+        return position.row() >= 0 && position.row() < gameBoard.length
+                && position.col() >= 0 && position.col() < gameBoard[position.row()].length;
+    }
+
+    /** False for off-board positions, so walks stop at the edge without a separate bounds check. */
+    private boolean isFilled(BoardPosition position) {
+        return isOnBoard(position) && getSquare(position).isFilled();
     }
 
     private boolean hasAdjacentTiles(Submission submission) {
-        int row = submission.row();
-        int col = submission.col();
 
 
     }
