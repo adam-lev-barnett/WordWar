@@ -195,8 +195,7 @@ public class GameBoard {
                 }
             }
 
-            boolean isBingo = validateBingo(submission);
-            int score = ScoreCalculator.INSTANCE.calculateScore(submission.tiles(), accumulatedEffects, validateBingo();
+            int score = ScoreCalculator.INSTANCE.calculateScore(submission, accumulatedEffects);
         }
     }
 
@@ -218,11 +217,6 @@ public class GameBoard {
                 row++;
             }
         }
-    }
-
-    //TODO
-    private boolean validateBingo(Submission submission) {
-        return false;
     }
 
     private String buildWord(Submission submission) {
