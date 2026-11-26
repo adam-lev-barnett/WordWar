@@ -14,3 +14,6 @@ target/
 
 # Logs
 *.log
+
+# Personal notes
+gitguide.md
