@@ -8,6 +8,7 @@ import org.words.wordwar.web.dto.GameStateResponse;
 import org.words.wordwar.web.dto.MoveRequest;
 
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * REST endpoints for playing a game. After a successful move, GameService also pushes the new state
@@ -26,17 +27,17 @@ public class GameController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, String> createGame(@RequestBody CreateGameRequest request) {
+    public Map<String, UUID> createGame(@RequestBody CreateGameRequest request) {
         return Map.of("gameId", gameService.createGame(request));
     }
 
     @GetMapping("/{gameId}")
-    public GameStateResponse getGame(@PathVariable String gameId) {
+    public GameStateResponse getGame(@PathVariable UUID gameId) {
         return gameService.getGameState(gameId);
     }
 
     @PostMapping("/{gameId}/moves")
-    public GameStateResponse submitMove(@PathVariable String gameId,
+    public GameStateResponse submitMove(@PathVariable UUID gameId,
                                         @RequestHeader("X-Player") String playerName,
                                         @RequestBody MoveRequest move) {
         return gameService.submitMove(gameId, playerName, move);

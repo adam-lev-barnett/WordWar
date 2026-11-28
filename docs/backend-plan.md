@@ -94,14 +94,12 @@ Replaces the empty `Game.placeTiles(List<LetterTile>, int, int)`.
 
 - [ ] Add `spring-boot-starter-security`. Users register and log in, and passwords are stored hashed (`PasswordEncoder`).
 - [ ] **Make `User` a working entity:**
-  - JPA only scans `org.words.wordwar`, so either move `User` under it or add an entity scan for `user`.
-  - Fix `Set<Game> activeGames`, which isn't a mapped relationship. That depends on Phase 6.
 - [ ] Replace the `X-Player` header with the logged-in user everywhere. Secure the WebSocket connection too, so only the game's players can subscribe to its topic.
 
 ## Phase 6: Save games in the database
 
-- [ ] **Map the game as JPA entities:** `Game`, `Player` (with its rack), `GameBoard` and its squares, the `LetterBag`, and the tiles. Like `User`, they need to be under `org.words.wordwar` or covered by an entity scan.
-- [ ] Replace `GameService`'s in-memory map with a Spring Data repository.
+- [x] **Map the game as JPA entities:** `Game`, `Player` (with its rack), `GameBoard` and its squares, the `LetterBag`, and the tiles. Everything is under `org.words.wordwar`, so JPA finds them without extra configuration.
+- [x] Replace `GameService`'s in-memory map with a Spring Data repository (`GameRepository`).
 - [ ] **H2 in-memory loses everything on restart.** For games to survive a restart, switch to a file-based H2 database or a real database (e.g. PostgreSQL).
 - [ ] Link games to users (`User.activeGames`), so a player can list their games.
 

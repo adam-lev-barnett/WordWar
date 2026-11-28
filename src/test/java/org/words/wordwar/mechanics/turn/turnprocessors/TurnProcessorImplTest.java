@@ -1,17 +1,17 @@
 package org.words.wordwar.mechanics.turn.turnprocessors;
 
-import board.BoardPosition;
-import board.GameBoard;
-import exceptions.InvalidMoveException;
-import mechanics.turn.Submission;
-import mechanics.turn.TilePlacement;
-import mechanics.turn.TurnResult;
-import mechanics.turn.turnprocessors.TurnProcessor;
-import mechanics.turn.turnprocessors.TurnProcessorImpl;
+import org.words.wordwar.board.BoardPosition;
+import org.words.wordwar.board.GameBoard;
+import org.words.wordwar.exceptions.InvalidMoveException;
+import org.words.wordwar.mechanics.turn.Submission;
+import org.words.wordwar.mechanics.turn.TilePlacement;
+import org.words.wordwar.mechanics.turn.TurnResult;
+import org.words.wordwar.mechanics.turn.turnprocessors.TurnProcessor;
+import org.words.wordwar.mechanics.turn.turnprocessors.TurnProcessorImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import tiles.LetterTile;
-import tiles.TileFactory;
+import org.words.wordwar.tiles.LetterTile;
+import org.words.wordwar.tiles.TileFactory;
 
 import java.util.List;
 

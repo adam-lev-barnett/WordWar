@@ -1,16 +1,16 @@
 package org.words.wordwar.board;
 
-import board.BoardPosition;
-import board.FormedWord;
-import board.GameBoard;
-import exceptions.InvalidMoveException;
-import mechanics.pieceplacement.Direction;
-import mechanics.turn.Submission;
-import mechanics.turn.TilePlacement;
+import org.words.wordwar.board.BoardPosition;
+import org.words.wordwar.board.FormedWord;
+import org.words.wordwar.board.GameBoard;
+import org.words.wordwar.exceptions.InvalidMoveException;
+import org.words.wordwar.mechanics.pieceplacement.Direction;
+import org.words.wordwar.mechanics.turn.Submission;
+import org.words.wordwar.mechanics.turn.TilePlacement;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import tiles.LetterTile;
-import tiles.TileFactory;
+import org.words.wordwar.tiles.LetterTile;
+import org.words.wordwar.tiles.TileFactory;
 
 import java.util.List;
 

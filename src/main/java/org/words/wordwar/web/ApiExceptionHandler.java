@@ -1,6 +1,6 @@
 package org.words.wordwar.web;
 
-import exceptions.InvalidMoveException;
+import org.words.wordwar.exceptions.InvalidMoveException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
