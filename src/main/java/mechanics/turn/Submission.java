@@ -12,7 +12,8 @@ import java.util.List;
 public record Submission(List<TilePlacement> placements) {
 
     public Submission {
-        placements = List.copyOf(placements); // also rejects a null list or null entries
+        // also rejects a null list or null entries
+        placements = List.copyOf(placements);
     }
 
     public List<LetterTile> tiles() {

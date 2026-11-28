@@ -5,11 +5,11 @@ import tiles.LetterTile;
 
 import java.util.Objects;
 
-/** One tile a player is placing this turn, and the square they're placing it on. */
+/** Tile + BoardSquare they're playing on */
 public record TilePlacement(LetterTile tile, BoardPosition position) {
 
     public TilePlacement {
-        Objects.requireNonNull(tile, "tile");
-        Objects.requireNonNull(position, "position");
+        Objects.requireNonNull(tile, "tile can't be null");
+        Objects.requireNonNull(position, "position can't be null");
     }
 }

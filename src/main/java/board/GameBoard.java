@@ -196,8 +196,8 @@ public class GameBoard {
         boolean valid = false;
         try {
             List<FormedWord> words = findFormedWords(placed, direction);
-            valid = !words.isEmpty()
-                    && words.stream().allMatch(word -> Dictionary.INSTANCE.validateWord(word.text()));
+            valid = !words.isEmpty() && words.stream()
+                    .allMatch(word -> Dictionary.INSTANCE.validateWord(word.word()));
 
             // TODO: score each word in `words`
             return valid;
@@ -215,13 +215,17 @@ public class GameBoard {
 
     /**
      * Walks the board to find every word a move creates. The placed tiles must already be on the board.
-     *
-     * 1. Main word: one walk along the move's direction. Every placed tile is in that same line with no
-     *    empty gaps, so walking from the first one covers them all, plus any existing tiles between or around them.
-     * 2. Cross words: one walk per placed tile in the perpendicular direction, which finds the words
-     *    each tile makes with tiles already above/below it (horizontal move) or left/right of it (vertical move).
-     *
-     * Walking each tile only in the cross direction is what knowing the move's direction saves us:
+
+     * 1. Main word: walk along the word in the given direction.
+     *    It also includes any tiles the user hasn't placed that form the full word
+     *    (ex. "Creating the word 'talent' off of the last letter in 'built')
+
+     * 2. Cross words: one walk per PLACED tile in the perpendicular direction
+     *    (does not walk for every letter in the placed word, if any of the word uses already-placed
+     *    tiles).The walk finds the words each tile completes with tiles already above/below it
+     *    (horizontal move) or left/right of it (vertical move).
+
+     * Point of direction detection: we only need to walk each placed tile in the perpendicular direction:
      * the main-direction walk is done once instead of once per tile.
      * Runs of a single letter aren't words, so they're skipped.
      */
@@ -341,14 +345,13 @@ public class GameBoard {
                 && position.col() >= 0 && position.col() < gameBoard[position.row()].length;
     }
 
-    /** False for off-board positions, so walks stop at the edge without a separate bounds check. */
     private boolean isFilled(BoardPosition position) {
         return isOnBoard(position) && getSquare(position).isFilled();
     }
 
     private boolean hasAdjacentTiles(Submission submission) {
 
-
+        return false;
     }
 
     // Test gameBoard prints correctly
@@ -357,12 +360,5 @@ public class GameBoard {
         System.out.println(gameBoardTest);
 
     }
-
-
-
-
-
-
-
 
 }
