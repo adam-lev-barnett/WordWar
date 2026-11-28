@@ -27,18 +27,34 @@ public class TurnProcessorImpl implements TurnProcessor {
      *   2. Walk the placed tiles to collect every word: the main word plus each cross word.
      *   3. Check each word, stopping at the first one that isn't a word.
      *   4. Score each word, then add the bingo once for the move.
+     *   5. Commit the move, so the board makes it final.
      * If anything fails, the placed tiles are removed so the board is left as it was.
      */
     @Override
     public TurnResult processTurn(GameBoard board, Submission submission) {
         if (submission == null) throw new InvalidMoveException("No tiles placed");
 
+        // Checked before placing: once the tiles are down, the board is never empty
+        boolean firstMove = board.isEmpty();
+
         // 1-2. Place the tiles and collect every word. Throws with the board unchanged if the shape is wrong
         List<FormedWord> words = board.placeMove(submission);
         List<BoardPosition> placed = submission.positions();
 
         try {
-            // TODO: first move must cover the center (7,7); later moves must touch an existing tile
+            // Which squares are new: used for the connection check and for bonuses
+            Set<BoardPosition> newPlacements = new HashSet<>(placed);
+
+            if (firstMove) {
+                if (placed.size() < 2) throw new InvalidMoveException("The first move must use at least 2 tiles");
+                if (!newPlacements.contains(GameBoard.CENTER)) {
+                    throw new InvalidMoveException("The first move must cover the center square");
+                }
+            }
+            // A move touches the board exactly when one of its words includes a tile that was already there
+            else if (words.stream().allMatch(word -> newPlacements.containsAll(word.positions()))) {
+                throw new InvalidMoveException("Tiles must connect to a word already on the board");
+            }
 
             if (words.isEmpty()) throw new InvalidMoveException("A move must form a word of at least two letters");
 
@@ -47,8 +63,7 @@ public class TurnProcessorImpl implements TurnProcessor {
                 if (!validateWord(word.word())) throw new InvalidMoveException(word.word() + " is not a word");
             }
 
-            // 4. Built once per move: which squares are new and qualify for bonuses
-            Set<BoardPosition> newPlacements = new HashSet<>(placed);
+            // 4.
             int points = 0;
             for (FormedWord word : words) {
                 points += scoreWord(board, word, newPlacements);
@@ -57,6 +72,8 @@ public class TurnProcessorImpl implements TurnProcessor {
                 points += ScoreCalculator.BINGO_SCORE;
             }
 
+            // 5. Everything passed: the board makes the move final
+            board.commitMove();
             return new TurnResult(submission, words.stream().map(FormedWord::word).toList(), points);
         } catch (RuntimeException e) {
             // Invalid words and any other failure: never leave this move's tiles behind
