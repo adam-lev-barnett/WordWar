@@ -16,6 +16,12 @@ public class GameBoard {
 
     private final BoardSquare[][] gameBoard = new BoardSquare[15][15];
 
+    public static final BoardPosition CENTER = new BoardPosition(7, 7);
+
+    // True until the first move is committed. Tentative placements don't change it, so a rolled-back
+    // first move leaves the board empty.
+    private boolean empty;
+
     public GameBoard() {
         gameBoard[0][0] = new BoardSquare(TRIPLE_WORD_SCORE);
         gameBoard[0][1] = new BoardSquare(PLAIN);
@@ -155,6 +161,7 @@ public class GameBoard {
             j--;
         }
 
+        empty = true;
     }
 
 
@@ -321,6 +328,22 @@ public class GameBoard {
 
     private boolean isFilled(BoardPosition position) {
         return isOnBoard(position) && getSquare(position).isFilled();
+    }
+
+    /**
+     * True when no move has been committed yet, meaning the next move is a first move.
+     * Doesn't look at the center: special effects can empty the center while other words are still on the board.
+     */
+    public boolean isEmpty() {
+        return empty;
+    }
+
+    /**
+     * Makes a placed move final, once the rule set has accepted it.
+     * Updates any board state that should only change on a successful move.
+     */
+    public void commitMove() {
+        empty = false;
     }
 
     // Test gameBoard prints correctly
