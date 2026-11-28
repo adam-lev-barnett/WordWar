@@ -19,9 +19,6 @@ public class BoardSquare {
         return filled;
     }
 
-    public void setFilled(boolean filled) {
-        this.filled = filled;
-    }
 
     public BoardSquareEffect getEffect() {
         return effect;

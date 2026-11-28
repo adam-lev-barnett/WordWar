@@ -68,7 +68,7 @@ public class Game {
         if (letters == null || letters.isEmpty()) throw new NoTilesPlayedException();
 
         // Validates submitted letters form an accepted word
-        if (board.)
+
     }
 
 
