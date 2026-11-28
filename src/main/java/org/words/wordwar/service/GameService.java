@@ -1,46 +1,46 @@
 package org.words.wordwar.service;
 
-import game.Game;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.words.wordwar.game.Game;
+import org.words.wordwar.repository.GameRepository;
 import org.words.wordwar.web.dto.CreateGameRequest;
 import org.words.wordwar.web.dto.GameStateResponse;
 import org.words.wordwar.web.dto.MoveRequest;
 
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Holds the games in progress and connects requests to them.
- * Games are kept in memory for now (not in H2): Game, GameBoard and Player aren't JPA entities.
+ * Connects requests to the games stored in the database.
+ * Each method runs in one transaction: a game is loaded, changed and saved together.
  */
 @Service
+@Transactional
 public class GameService {
 
-    // Requests for different games can arrive on different threads at the same time
-    private final Map<String, Game> games = new ConcurrentHashMap<>();
-
+    private final GameRepository gameRepository;
     private final SimpMessagingTemplate messagingTemplate;
 
-    public GameService(SimpMessagingTemplate messagingTemplate) {
+    public GameService(GameRepository gameRepository, SimpMessagingTemplate messagingTemplate) {
+        this.gameRepository = gameRepository;
         this.messagingTemplate = messagingTemplate;
     }
 
-    public String createGame(CreateGameRequest request) {
-        String gameId = UUID.randomUUID().toString();
+    public UUID createGame(CreateGameRequest request) {
         // TODO: build the two Players from request.player1() and request.player2(), create the Game,
-        //  and deal each player their starting tiles
+        //  and deal each player their starting tiles. Save it with gameRepository.save(game) and return game.getId()
         throw new UnsupportedOperationException("createGame isn't written yet");
     }
 
-    public GameStateResponse getGameState(String gameId) {
+    @Transactional(readOnly = true)
+    public GameStateResponse getGameState(UUID gameId) {
         Game game = getGame(gameId);
         // TODO: fill in the rest of the state from the game
         return new GameStateResponse(gameId);
     }
 
-    public GameStateResponse submitMove(String gameId, String playerName, MoveRequest move) {
+    public GameStateResponse submitMove(UUID gameId, String playerName, MoveRequest move) {
         Game game = getGame(gameId);
         // TODO: find the player by name, and reject the move if it isn't their turn
         // TODO: build a Submission: each placement's rackIndex -> that player's LetterTile, at BoardPosition(row, col)
@@ -49,14 +49,12 @@ public class GameService {
         throw new UnsupportedOperationException("submitMove isn't written yet");
     }
 
-    private Game getGame(String gameId) {
-        Game game = games.get(gameId);
-        if (game == null) throw new GameNotFoundException(gameId);
-        return game;
+    private Game getGame(UUID gameId) {
+        return gameRepository.findById(gameId).orElseThrow(() -> new GameNotFoundException(gameId));
     }
 
     /** Pushes the game state to everyone subscribed to /topic/games/{gameId}. */
-    private void broadcast(String gameId, GameStateResponse state) {
+    private void broadcast(UUID gameId, GameStateResponse state) {
         messagingTemplate.convertAndSend("/topic/games/" + gameId, state);
     }
 }
