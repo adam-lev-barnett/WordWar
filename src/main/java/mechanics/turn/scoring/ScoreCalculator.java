@@ -9,6 +9,9 @@ import java.util.List;
 
 public enum ScoreCalculator {
     INSTANCE;
+    public static final int BINGO_LENGTH = 7;
+    public static final int BINGO_SCORE = 50;
+
 
     /** Scores a submission, given the effects of the board squares its tiles cover (same order as the tiles). */
     public int calculateScore(Submission submission, List<BoardSquareEffect> effects) {
