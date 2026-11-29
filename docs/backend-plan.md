@@ -29,11 +29,11 @@ What's left to build on the back end, in the order it can be built. Each phase l
 
 These block a playable game.
 
-- [ ] **`LetterBag.drawTiles` always throws.** It checks `tiles.isEmpty()`, but `fillBag` always empties `tiles`. It should check `bag`. Drawing from an empty bag should draw nothing instead of throwing ("draw back up to 7, or as many as remain").
-- [ ] **`LetterBag` isn't shuffled at the start.** `fillBag` says "Shuffle letters before adding to bag" but doesn't, so the first draws come out in `HashMap` key order.
-- [ ] **`Game.addP1Points` / `addP2Points`** add the current score to itself instead of `points`.
-- [ ] **Remove `Player.score`**, now that `Game` owns the scores.
-- [ ] **`ScoreCalculator`'s old `calculateScore` methods and `validateBingo`** are unused since scoring moved to `TurnProcessorImpl`. Keep or remove; only the `BINGO_*` constants are used.
+- [x] **`LetterBag.drawTiles` always throws.** Fixed: it no longer throws, and returns a `boolean` saying whether the draw worked.
+- [x] **`LetterBag` isn't shuffled at the start.** Fixed: `fillBag` now shuffles the bag, so a new game's bag starts random, and `shuffleTiles` is just `Collections.shuffle(bag)`.
+- [x] **`Game.addP1Points` / `addP2Points`** add the current score to itself instead of `points`. Fixed.
+- [x] **Remove `Player.score`**, now that `Game` owns the scores. Done.
+- [x] **`ScoreCalculator`'s old `calculateScore` methods and `validateBingo`** are unused since scoring moved to `TurnProcessorImpl`. Kept for now.
 
 ## Phase 1: A turn in `Game`
 
@@ -113,7 +113,7 @@ Replaces the empty `Game.placeTiles(List<LetterTile>, int, int)`.
 Blocked until the rules are decided (see `CLAUDE.md`, "Special effects: pending"):
 - when an effect fires (before or after scoring; every tile on an effect square, or only the first);
 - whether a square is used up after it fires;
-- what happens to words broken by `REMOVE_WORD` or `SHUFFLE_WORD`;
+- what happens to words broken by `REMOVE_WORD`;
 - how "another player" rules work with two players;
 - how effects interact with bingo, blanks and the end of the game.
 

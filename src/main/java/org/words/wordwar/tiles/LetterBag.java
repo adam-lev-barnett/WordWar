@@ -18,18 +18,17 @@ import java.util.*;
 public class LetterBag {
 
     @Id
-    @GeneratedValue
+    @GeneratedValue(strategy = GenerationType.AUTO)
     private Long id;
 
     private static final Map<Character, Integer> lettersDistribution = new HashMap<Character, Integer>();
 
-    // A List rather than a Queue: JPA can't map a Queue. @OrderColumn keeps the draw order when stored
     @ElementCollection
     @CollectionTable(name = "bag_tiles")
     @OrderColumn
     private List<LetterTile> bag = new ArrayList<>();
 
-    // Working list for populating and shuffling; never stored
+    // Working list for populating and shuffling
     @Transient
     private final List<LetterTile> tiles = new ArrayList<>();
 
@@ -91,6 +90,7 @@ public class LetterBag {
     private void fillBag() {
         // Shuffle letters before adding to bag
         bag.addAll(tiles);
+        Collections.shuffle(bag);
 
         // Empty the list so it can be populated again and shuffled with remaining tiles if needed
         tiles.clear();
@@ -98,22 +98,20 @@ public class LetterBag {
 
     public void shuffleTiles() {
         // Needed if letters are returned to the bag so they don't just end up at the back of the queue
-        // Tile shouldn't just go to the back of the queue; we need to maintain randomization!
-        while (!bag.isEmpty()) {
-            tiles.add(bag.remove(0));
-        }
-        Collections.shuffle(tiles);
+        Collections.shuffle(bag);
         fillBag();
     }
 
-    public void drawTiles(Player player) {
-        if (tiles.isEmpty()) throw new EmptyBagException("Cannot draw from empty bag");
+    /** @return Returns boolean to confirm the user was actually able to draw tiles*/
+    public boolean drawTiles(Player player) {
+        if (bag.isEmpty()) return false;
         List<LetterTile> hand = player.getHand();
         int toDraw = MAX_TILES - hand.size();
         while (!bag.isEmpty() && toDraw > 0) {
             hand.add(bag.remove(0));
             toDraw--;
         }
+        return true;
     }
 
     public void returnTile(List<LetterTile> tiles) throws InvalidTileException {

@@ -1,8 +1,6 @@
 package org.words.wordwar.board;
 
-import org.words.wordwar.board.BoardPosition;
-import org.words.wordwar.board.FormedWord;
-import org.words.wordwar.board.GameBoard;
+import org.jspecify.annotations.NonNull;
 import org.words.wordwar.exceptions.InvalidMoveException;
 import org.words.wordwar.mechanics.pieceplacement.Direction;
 import org.words.wordwar.mechanics.turn.Submission;
@@ -12,6 +10,10 @@ import org.junit.jupiter.api.Test;
 import org.words.wordwar.tiles.LetterTile;
 import org.words.wordwar.tiles.TileFactory;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.*;
 public class GameBoardTest {
 
     private GameBoard board;
+    private static final String WORD_PLACEMENTS_CSV =
+            "src/test/java/org/words/wordwar/board/words-on-board-example.csv";
 
     @BeforeEach
     void setUp() {
@@ -69,6 +73,55 @@ public class GameBoardTest {
 
         board.placeMove(submission(at('E', 9, 9), at('T', 9, 10)));
         board.commitMove();
+    }
+
+    /**
+     * Loads tiles onto the board from a CSV laid out like the board: line r is row r and field c is column c,
+     * both from 0 (see words-on-board-example.csv). Each non-empty cell is one letter; empty cells are empty squares.
+     * Spreadsheet exports drop trailing empty rows and columns, so a file smaller than 15x15 is fine:
+     * the missing cells are empty. The path is relative to the project root, where Maven runs the tests.
+
+     * Each tile goes straight onto its square (a one-tile placeMove, which skips the rules),
+     * then commitMove, so the board is no longer empty.
+     */
+    private void loadBoardWithWords() {
+        List<String> lines;
+        try {
+            lines = Files.readAllLines(Path.of(WORD_PLACEMENTS_CSV));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        if (lines.size() > 15) throw new IllegalArgumentException(WORD_PLACEMENTS_CSV + " has more than 15 rows");
+
+        boolean placedAny = false;
+        for (int row = 0; row < lines.size(); row++) {
+            String[] cells = getCells(lines, row);
+
+            for (int col = 0; col < cells.length; col++) {
+                String cell = cells[col].trim();
+                if (cell.isEmpty()) continue;
+                if (cell.length() != 1) {
+                    throw new IllegalArgumentException(
+                            WORD_PLACEMENTS_CSV + " (" + row + "," + col + ") should be one letter, was \"" + cell + "\"");
+                }
+                board.placeMove(submission(at(cell.charAt(0), row, col)));
+                placedAny = true;
+            }
+        }
+        if (placedAny) board.commitMove();
+    }
+
+    private static String @NonNull [] getCells(List<String> lines, int row) {
+        String line = lines.get(row);
+        // Excel can start a CSV with a byte-order mark, which would otherwise read as a letter in (0,0)
+        if (row == 0) line = line.replace("\uFEFF", "");
+
+        // -1 keeps empty fields at the end of the line, so columns stay lined up
+        String[] cells = line.split(",", -1);
+        if (cells.length > 15) {
+            throw new IllegalArgumentException(WORD_PLACEMENTS_CSV + " row " + row + " has more than 15 columns");
+        }
+        return cells;
     }
 
     // ---------- Board layout ----------
@@ -264,4 +317,5 @@ public class GameBoardTest {
         // The squares are free again
         assertDoesNotThrow(() -> board.placeMove(cat));
     }
+
 }

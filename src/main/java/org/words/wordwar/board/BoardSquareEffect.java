@@ -20,7 +20,7 @@ public enum BoardSquareEffect {
     REMOVE_WORD,
     /** Player chooses another player who has to discard three tiles and not draw again until the end of their next turn*/
     HALVE_LETTERS,
-    /** Player can shuffle any word on the board, regardless of how it affects other words*/
-    SHUFFLE_WORD
+    /** Player can play two valid words connected to each other; player does not draw more tiles between words*/
+    PLAY_TWO
 
 }

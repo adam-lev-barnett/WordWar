@@ -76,7 +76,7 @@ public class Game {
     }
 
     public void addP1Points(int points) {
-        this.p1Score += p1Score;
+        this.p1Score += points;
     }
 
     public int getP2Score() {
@@ -84,7 +84,7 @@ public class Game {
     }
 
     public void addP2Points(int points) {
-        this.p2Score += p2Score;
+        this.p2Score += points;
     }
 
     public void placeTiles(List<LetterTile> letters, int row, int col) {

@@ -16,7 +16,6 @@ public class Player {
     private Long id;
 
     String name;
-    int score;
 
     // @OrderColumn keeps rack order when stored: moves refer to tiles by their spot in the rack
     @ElementCollection
@@ -29,7 +28,6 @@ public class Player {
 
     public Player(User user) {
         this.name = user.getUsername();
-        this.score = 0;
     }
 
     public List<LetterTile> getHand() {
@@ -40,7 +38,4 @@ public class Player {
         return name;
     }
 
-    public int getScore() {
-        return score;
-    }
 }
