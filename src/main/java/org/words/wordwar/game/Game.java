@@ -5,6 +5,7 @@ import org.words.wordwar.board.GameBoard;
 import org.words.wordwar.exceptions.GameInitializationException;
 import org.words.wordwar.exceptions.InvalidTileException;
 import org.words.wordwar.exceptions.NoTilesPlayedException;
+import org.words.wordwar.mechanics.RuleSet;
 import org.words.wordwar.player.Player;
 import org.words.wordwar.tiles.LetterBag;
 import org.words.wordwar.tiles.LetterTile;
@@ -31,6 +32,9 @@ public class Game {
 
     @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
     private Player p2;
+
+    @Enumerated(EnumType.STRING)
+    private RuleSet ruleSet;
 
     private int p1Score;
     private int p2Score;
