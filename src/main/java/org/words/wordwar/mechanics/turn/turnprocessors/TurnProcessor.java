@@ -12,8 +12,8 @@ public interface TurnProcessor {
 
     /**
      * Plays a submission on the board: validates the placement and every word it forms, then scores it.
-     * Valid moves leave their tiles on the board. Invalid moves throw InvalidMoveException with the
-     * reason to show the player, and leave the board as it was.
+     * Invalid moves throw InvalidMoveException with the reason to show the player. A valid move's tiles
+     * stay on the board; the caller (Game) undoes an invalid one with GameBoard.undoMove.
      */
     TurnResult processTurn(GameBoard board, Submission submission);
 }

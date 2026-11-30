@@ -8,5 +8,5 @@ import java.util.UUID;
  */
 public record GameStateResponse(UUID gameId) {
     // TODO: board tiles and effects, both players' names and scores, whose turn it is.
-    //  The pushed state goes to both players, so racks don't belong here.
+    //  The pushed state goes to both players, so hands don't belong here.
 }

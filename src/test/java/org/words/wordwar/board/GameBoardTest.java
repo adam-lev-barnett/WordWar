@@ -50,7 +50,7 @@ public class GameBoardTest {
     }
 
     /**
-     * Plays four connected words onto the board, each through placeMove + commitMove like a real turn:
+     * Plays four connected words onto the board, each through placeMove like a real turn:
 
      *          col: 6  7  8  9  10
      *   row 7:      C  A  T
@@ -63,16 +63,12 @@ public class GameBoardTest {
      */
     private void populateBoard() {
         board.placeMove(submission(at('C', 7, 6), at('A', 7, 7), at('T', 7, 8)));
-        board.commitMove();
 
         board.placeMove(submission(at('A', 8, 6), at('R', 9, 6)));
-        board.commitMove();
 
         board.placeMove(submission(at('E', 8, 8), at('N', 9, 8)));
-        board.commitMove();
 
         board.placeMove(submission(at('E', 9, 9), at('T', 9, 10)));
-        board.commitMove();
     }
 
     /**
@@ -81,8 +77,7 @@ public class GameBoardTest {
      * Spreadsheet exports drop trailing empty rows and columns, so a file smaller than 15x15 is fine:
      * the missing cells are empty. The path is relative to the project root, where Maven runs the tests.
 
-     * Each tile goes straight onto its square (a one-tile placeMove, which skips the rules),
-     * then commitMove, so the board is no longer empty.
+     * Each tile goes straight onto its square (a one-tile placeMove, which skips the rules).
      */
     private void loadBoardWithWords() {
         List<String> lines;
@@ -93,7 +88,6 @@ public class GameBoardTest {
         }
         if (lines.size() > 15) throw new IllegalArgumentException(WORD_PLACEMENTS_CSV + " has more than 15 rows");
 
-        boolean placedAny = false;
         for (int row = 0; row < lines.size(); row++) {
             String[] cells = getCells(lines, row);
 
@@ -105,10 +99,8 @@ public class GameBoardTest {
                             WORD_PLACEMENTS_CSV + " (" + row + "," + col + ") should be one letter, was \"" + cell + "\"");
                 }
                 board.placeMove(submission(at(cell.charAt(0), row, col)));
-                placedAny = true;
             }
         }
-        if (placedAny) board.commitMove();
     }
 
     private static String @NonNull [] getCells(List<String> lines, int row) {
@@ -203,12 +195,12 @@ public class GameBoardTest {
 
         assertNull(board.getTile(new BoardPosition(7, 6)));
         assertNull(board.getTile(new BoardPosition(7, 8)));
+        assertTrue(board.isEmpty());
     }
 
     @Test
     void placeMove_existingTilesBetweenPlacedTiles_includesThemInWord() {
         board.placeMove(submission(at('A', 7, 7)));
-        board.commitMove();
 
         // C and T are placed around the existing A
         List<FormedWord> words = board.placeMove(submission(at('C', 7, 6), at('T', 7, 8)));
@@ -222,7 +214,6 @@ public class GameBoardTest {
     @Test
     void placeMove_extendsExistingWord_mainWordIncludesExistingLetters() {
         board.placeMove(submission(at('A', 7, 7), at('T', 7, 8)));
-        board.commitMove();
 
         List<FormedWord> words = board.placeMove(submission(at('C', 7, 6)));
 
@@ -235,7 +226,6 @@ public class GameBoardTest {
         //   row 6:  A  T     (existing)
         //   row 7:  T  O     (placed)
         board.placeMove(submission(at('A', 6, 7), at('T', 6, 8)));
-        board.commitMove();
 
         List<FormedWord> words = board.placeMove(submission(at('T', 7, 7), at('O', 7, 8)));
 
@@ -251,7 +241,6 @@ public class GameBoardTest {
         //   row 7: A  T     (A existing, T placed)
         //   row 8: T  O     (T existing, O placed)
         board.placeMove(submission(at('A', 7, 6), at('T', 8, 6)));
-        board.commitMove();
 
         List<FormedWord> words = board.placeMove(submission(at('T', 7, 7), at('O', 8, 7)));
 
@@ -263,7 +252,6 @@ public class GameBoardTest {
     @Test
     void placeMove_singleTile_skipsOneLetterMainWord() {
         board.placeMove(submission(at('A', 7, 7), at('T', 7, 8)));
-        board.commitMove();
 
         // O under the T: nothing beside it horizontally, so only the vertical word TO counts
         List<FormedWord> words = board.placeMove(submission(at('O', 8, 8)));
@@ -290,18 +278,21 @@ public class GameBoardTest {
     }
 
     @Test
-    void isEmpty_afterPlaceMoveWithoutCommit_stillTrue() {
+    void isEmpty_afterPlaceMove_false() {
         board.placeMove(submission(at('C', 7, 6), at('A', 7, 7), at('T', 7, 8)));
 
-        assertTrue(board.isEmpty());
+        assertFalse(board.isEmpty());
     }
 
     @Test
-    void isEmpty_afterCommitMove_false() {
-        board.placeMove(submission(at('C', 7, 6), at('A', 7, 7), at('T', 7, 8)));
-        board.commitMove();
+    void isEmpty_afterRemovingEveryTile_true() {
+        // e.g. a special effect clears the board: the next move is a first move again
+        Submission cat = submission(at('C', 7, 6), at('A', 7, 7), at('T', 7, 8));
+        board.placeMove(cat);
 
-        assertFalse(board.isEmpty());
+        board.removeTiles(cat.positions());
+
+        assertTrue(board.isEmpty());
     }
 
     @Test

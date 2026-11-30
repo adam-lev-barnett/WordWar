@@ -5,9 +5,8 @@ import org.words.wordwar.mechanics.pieceplacement.Direction;
 import java.util.List;
 
 /**
- * A word found on the board by walking from a placed tile.
- * positions runs from the first letter to the last, so positions.get(i) holds word.charAt(i).
- * Keeping the positions (not just the word) lets scoring look up each square's tile and effect later.
+ * A word placed on the board starting with the first letter of the word located at positions.getFirst() and last
+ * letter at positions.getLast();
  */
 public record FormedWord(String word, Direction direction, List<BoardPosition> positions) {
 

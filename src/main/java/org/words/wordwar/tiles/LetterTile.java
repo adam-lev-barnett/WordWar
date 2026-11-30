@@ -5,12 +5,15 @@ import org.words.wordwar.exceptions.InvalidPointValueException;
 import org.words.wordwar.exceptions.InvalidTileException;
 
 /** Tile representing a capital letter with a point value determined by the TileFactory.
- *  Stored as a value (letter + points) wherever it is: in the bag, a rack, or on the board. */
+ *  Stored as a value (letter + points) wherever it is: in the bag, a hand, or on the board. */
 @Embeddable
 public class LetterTile {
 
     private char letter;
     private int pointValue;
+
+    // Used by TileFactory to change blank back on failed move
+    boolean wasBlank;
 
     // For JPA
     protected LetterTile() {}

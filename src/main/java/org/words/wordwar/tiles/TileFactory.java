@@ -3,6 +3,8 @@ package org.words.wordwar.tiles;
 import org.words.wordwar.exceptions.InvalidPointValueException;
 import org.words.wordwar.exceptions.InvalidTileException;
 
+import java.util.regex.Pattern;
+
 public abstract class TileFactory {
 
     public static LetterTile createLetterTile(char letter) throws InvalidTileException, InvalidPointValueException {
@@ -35,8 +37,30 @@ public abstract class TileFactory {
             case 'Y' -> {return new LetterTile('Y', 4);}
             case 'Z' -> {return new LetterTile('Z', 10);}
             case ' ' -> {return new LetterTile(' ', 0);}
-            default -> {throw new InvalidTileException();}
+            default -> throw new InvalidTileException();
         }
+    }
+
+    /** Gives a blank the letter the player chose. Changes the tile itself, so it's still the same tile
+     *  that's in the player's hand. Its points stay 0. Any other tile is returned unchanged. */
+    public static LetterTile convertBlank(LetterTile tile, char letter) throws InvalidTileException {
+        if (tile.getLetter() == ' ') {
+            if (Character.isLetter(letter)) {
+                tile.setLetter(letter);
+                tile.wasBlank = true;
+            }
+        }
+        return tile;
+    }
+
+    /** The inverse of convertBlank: a tile that was a blank becomes a blank again (' ', still 0 points).
+     *  Changes the tile itself. Any other tile is returned unchanged. */
+    public static LetterTile revertBlank(LetterTile tile) throws InvalidTileException {
+        if (tile.wasBlank) {
+            tile.setLetter(' ');
+            tile.wasBlank = false;
+        }
+        return tile;
     }
 
 }

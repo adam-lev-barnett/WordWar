@@ -15,7 +15,7 @@ import java.util.*;
 
 import static org.words.wordwar.board.BoardSquareEffect.*;
 
-/** Stored inside its Game. Only the placed tiles and the empty flag are saved; the layout is rebuilt from code. */
+/** Stored inside its Game. Only the placed tiles are saved; the layout is rebuilt from code. */
 @Embeddable
 public class GameBoard {
 
@@ -24,20 +24,12 @@ public class GameBoard {
     @Transient
     private BoardSquare[][] gameBoard;
 
-    // What's stored: every tile on the board with its square. setTiles/removeTiles keep it in step with the squares
+    // What's stored: every tile on the board with its square. placeMove/removeTiles keep it in step with the squares
     @ElementCollection
     @CollectionTable(name = "board_tiles")
     private List<TilePlacement> placedTiles = new ArrayList<>();
 
     public static final BoardPosition CENTER = new BoardPosition(7, 7);
-
-    // True until the first move is committed. Tentative placements don't change it, so a rolled-back
-    // first move leaves the board empty.
-    private boolean empty;
-
-    public GameBoard() {
-        empty = true;
-    }
 
     /** The squares, built from the layout and the stored tiles on first use. */
     private BoardSquare[][] squares() {
@@ -209,18 +201,42 @@ public class GameBoard {
     }
 
     /**
-     * Places a submission's tiles and returns every word they formed: the main word first
+     * Puts a submission's tiles on the board and returns every word they formed: the main word first
      * (unless it's a single letter), then the cross words.
-     * Throws InvalidMoveException with the board unchanged if the placement isn't a legal shape.
+     *
+     * Throws InvalidMoveException, leaving the board as it was, unless:
+     *   - all tiles are in one row or column and no two share a square (Submission.direction);
+     *   - every tile is on the board, on an empty square;
+     *   - there are no empty squares between them. Squares holding existing tiles are fine: the player
+     *     plays around those letters (they still count in the word), never over them.
      */
     public List<FormedWord> placeMove(Submission submission) {
-        // placeTiles already rolls back on a bad shape
-        FormedWord mainWord = placeTiles(submission);
+        Direction direction = submission.direction();
+        List<BoardPosition> positions = submission.positions();
+        for (BoardPosition position : positions) {
+            if (!isOnBoard(position)) throw new InvalidMoveException("Tile placed off the board");
+            if (getSquare(position).isFilled()) throw new InvalidMoveException("Square is already occupied");
+        }
+
+        for (TilePlacement placement : submission.placements()) {
+            getSquare(placement.position()).setTile(placement.tile());
+            placedTiles.add(placement);
+        }
+
         try {
-            return findFormedWords(mainWord, submission.positions());
+            // The walk only continues through filled squares, so if the line through the first tile
+            // doesn't reach every placed tile, there's an empty square between them.
+            FormedWord mainWord = walkWord(positions.getFirst(), direction);
+
+            // convert to local hashset for easy lookups instead of n^2
+            if (!new HashSet<>(mainWord.positions()).containsAll(positions)) {
+                throw new InvalidMoveException("Tiles can't have empty squares between them");
+            }
+
+            return findCrossWords(mainWord, positions);
         } catch (RuntimeException e) {
-            // Keeps "throws -> board unchanged" true for anything that fails while walking
-            removeTiles(submission.positions());
+            // Throws -> board unchanged
+            removeTiles(positions);
             throw e;
         }
     }
@@ -228,7 +244,7 @@ public class GameBoard {
     /**
      * Walks the board to find every word a move creates. The placed tiles must already be on the board.
 
-     * 1. Main word: already walked by placeTiles, along the move's direction.
+     * 1. Main word: already walked by placeMove, along the move's direction.
      *    It also includes any tiles the user hasn't placed that form the full word
      *    (ex. "Creating the word 'talent' off of the last letter in 'built')
 
@@ -241,7 +257,7 @@ public class GameBoard {
      * the main-direction walk is done once instead of once per tile.
      * Runs of a single letter aren't words, so they're skipped.
      */
-    private List<FormedWord> findFormedWords(FormedWord mainWord, List<BoardPosition> placed) {
+    private List<FormedWord> findCrossWords(FormedWord mainWord, List<BoardPosition> placed) {
         List<FormedWord> words = new ArrayList<>();
 
         if (mainWord.length() > 1) words.add(mainWord);
@@ -295,43 +311,6 @@ public class GameBoard {
         return current;
     }
 
-    /**
-     * Puts a submission's tiles on the board if they're a legal shape, and returns the main word:
-     * the full line of letters through the placed tiles, in the move's direction.
-     * Throws InvalidMoveException, leaving the board as it was, unless:
-     *   - all tiles are in one row or column and no two share a square (Submission.direction);
-     *   - every tile is on the board, on an empty square;
-     *   - there are no empty squares between them. Squares holding existing tiles are fine: the player
-     *     plays around those letters (they still count in the word), never over them.
-     */
-    private FormedWord placeTiles(Submission submission) {
-        Direction direction = submission.direction();
-        List<BoardPosition> positions = submission.positions();
-        for (BoardPosition position : positions) {
-            if (!isOnBoard(position)) throw new InvalidMoveException("Tile placed off the board");
-            if (getSquare(position).isFilled()) throw new InvalidMoveException("Square is already occupied");
-        }
-
-        setTiles(submission.placements());
-
-        // The walk only continues through filled squares, so if the line through the first tile
-        // doesn't reach every placed tile, there's an empty square between them.
-        FormedWord mainWord = walkWord(positions.get(0), direction);
-        if (!mainWord.positions().containsAll(positions)) {
-            removeTiles(positions);
-            throw new InvalidMoveException("Tiles can't have empty squares between them");
-        }
-
-        return mainWord;
-    }
-
-    private void setTiles(List<TilePlacement> placements) {
-        for (TilePlacement placement : placements) {
-            getSquare(placement.position()).setTile(placement.tile());
-            placedTiles.add(placement);
-        }
-    }
-
     /** Takes tiles back off the board, e.g. to roll back a move that turned out to be invalid. */
     public void removeTiles(List<BoardPosition> positions) {
         for (BoardPosition position : positions) {
@@ -365,19 +344,25 @@ public class GameBoard {
     }
 
     /**
-     * True when no move has been committed yet, meaning the next move is a first move.
+     * True when the board has no tiles, so the next move is a first move.
      * Doesn't look at the center: special effects can empty the center while other words are still on the board.
      */
     public boolean isEmpty() {
-        return empty;
+        return placedTiles.isEmpty();
     }
 
     /**
-     * Makes a placed move final, once the rule set has accepted it.
-     * Updates any board state that should only change on a successful move.
+     * Takes a failed move's tiles back off the board. Only clears squares that hold this submission's own
+     * tiles, so it's safe to call however far the move got: if a placement targeted an occupied square,
+     * the tile already there stays, and positions off the board are skipped.
      */
-    public void commitMove() {
-        empty = false;
+    public void undoMove(Submission submission) {
+        List<BoardPosition> ownTiles = new ArrayList<>();
+        for (TilePlacement placement : submission.placements()) {
+            BoardPosition position = placement.position();
+            if (isOnBoard(position) && getTile(position) == placement.tile()) ownTiles.add(position);
+        }
+        removeTiles(ownTiles);
     }
 
     // Test gameBoard prints correctly

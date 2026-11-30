@@ -1,6 +1,7 @@
 package org.words.wordwar.player;
 
 import jakarta.persistence.*;
+import org.words.wordwar.mechanics.turn.Submission;
 import org.words.wordwar.tiles.LetterTile;
 import org.words.wordwar.user.User;
 
@@ -17,11 +18,11 @@ public class Player {
 
     String name;
 
-    // @OrderColumn keeps rack order when stored: moves refer to tiles by their spot in the rack
+    // @OrderColumn keeps hand order when stored: moves refer to tiles by their spot in the hand
     @ElementCollection
     @CollectionTable(name = "player_hand")
     @OrderColumn
-    private List<LetterTile> hand = new ArrayList<>();
+    private final List<LetterTile> hand = new ArrayList<>();
 
     // For JPA
     protected Player() {}
@@ -37,5 +38,18 @@ public class Player {
     public String getName() {
         return name;
     }
+
+    public void removeTileFromHand(Submission submission) {
+        for (LetterTile tile : submission.tiles()) {
+            // nothing happens if the tile doesn't exist
+            hand.remove(tile);
+        }
+    }
+
+    public void returnTilesToHand(Submission submission) {
+        hand.addAll(submission.tiles());
+    }
+
+
 
 }

@@ -55,15 +55,23 @@ public class TurnProcessorImplTest {
         return new Submission(List.of(placements));
     }
 
-    /** Plays a move through the processor, like a real turn. */
+    /**
+     * Plays a move the way Game.submitMove does: the processor runs the turn, and the move is undone
+     * if the processor throws. (Undoing is Game's job, not the processor's.)
+     */
     private TurnResult play(TilePlacement... placements) {
-        return processor.processTurn(board, submission(placements));
+        Submission submission = submission(placements);
+        try {
+            return processor.processTurn(board, submission);
+        } catch (RuntimeException e) {
+            board.undoMove(submission);
+            throw e;
+        }
     }
 
     /** Puts existing tiles straight onto the board, skipping the rules, to set up a position. */
     private void setUpBoard(TilePlacement... placements) {
         board.placeMove(submission(placements));
-        board.commitMove();
     }
 
     // ---------- First move ----------
@@ -89,7 +97,7 @@ public class TurnProcessorImplTest {
 
     @Test
     void firstMove_invalid_boardStaysEmpty() {
-        // A rolled-back first move must not commit, so isEmpty() is still true
+        // A rolled-back first move takes its tiles back off, so isEmpty() is still true
         assertThrows(InvalidMoveException.class, () -> play(at('C', 6, 6), at('A', 6, 7), at('T', 6, 8)));
 
         assertTrue(board.isEmpty());
@@ -120,7 +128,7 @@ public class TurnProcessorImplTest {
 
     @Test
     void laterMove_coversEmptyCenter_isNotAFirstMove() {
-        // Once a move is committed, covering the center doesn't make it a first move
+        // Once the board has tiles, covering the center doesn't make it a first move
         play(at('C', 7, 6), at('A', 7, 7), at('T', 7, 8));
         // Stands in for a special effect emptying the center: C _ T
         board.removeTiles(List.of(GameBoard.CENTER));

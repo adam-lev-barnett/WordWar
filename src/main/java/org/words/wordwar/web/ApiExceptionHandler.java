@@ -13,7 +13,7 @@ import java.util.Map;
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
-    /** "Invalid move": the board has already been rolled back, so the UI returns the tiles to the rack. */
+    /** "Invalid move": the board has already been rolled back, so the UI returns the tiles to the player's hand. */
     @ExceptionHandler(InvalidMoveException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Map<String, String> invalidMove(InvalidMoveException e) {

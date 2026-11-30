@@ -27,8 +27,8 @@ public class TurnProcessorImpl implements TurnProcessor {
      *   2. Walk the placed tiles to collect every word: the main word plus each cross word.
      *   3. Check each word, stopping at the first one that isn't a word.
      *   4. Score each word, then add the bingo once for the move.
-     *   5. Commit the move, so the board makes it final.
-     * If anything fails, the placed tiles are removed so the board is left as it was.
+     * Committing or undoing the move is the caller's job (Game), which also owns the player's tiles.
+     * A bad shape throws with the board unchanged; any later failure throws with the tiles still on the board.
      */
     @Override
     public TurnResult processTurn(GameBoard board, Submission submission) {
@@ -41,45 +41,38 @@ public class TurnProcessorImpl implements TurnProcessor {
         List<FormedWord> words = board.placeMove(submission);
         List<BoardPosition> placed = submission.positions();
 
-        try {
-            // Which squares are new: used for the connection check and for bonuses
-            Set<BoardPosition> newPlacements = new HashSet<>(placed);
+        // Which squares are new: used for the connection check and for bonuses
+        Set<BoardPosition> newPlacements = new HashSet<>(placed);
 
-            if (firstMove) {
-                if (placed.size() < 2) throw new InvalidMoveException("The first move must use at least 2 tiles");
-                if (!newPlacements.contains(GameBoard.CENTER)) {
-                    throw new InvalidMoveException("The first move must cover the center square");
-                }
+        if (firstMove) {
+            if (placed.size() < 2) throw new InvalidMoveException("The first move must use at least 2 tiles");
+            // Only checked on the first move in case a move with the center letter is removed via REMOVE_WORD
+            if (!newPlacements.contains(GameBoard.CENTER)) {
+                throw new InvalidMoveException("The first move must cover the center square");
             }
-            // A move touches the board exactly when one of its words includes a tile that was already there
-            else if (words.stream().allMatch(word -> newPlacements.containsAll(word.positions()))) {
-                throw new InvalidMoveException("Tiles must connect to a word already on the board");
-            }
-
-            if (words.isEmpty()) throw new InvalidMoveException("A move must form a word of at least two letters");
-
-            // 3.
-            for (FormedWord word : words) {
-                if (!validateWord(word.word())) throw new InvalidMoveException(word.word() + " is not a word");
-            }
-
-            // 4.
-            int points = 0;
-            for (FormedWord word : words) {
-                points += scoreWord(board, word, newPlacements);
-            }
-            if (submission.tiles().size() == ScoreCalculator.BINGO_LENGTH) {
-                points += ScoreCalculator.BINGO_SCORE;
-            }
-
-            // 5. Everything passed: the board makes the move final
-            board.commitMove();
-            return new TurnResult(submission, words.stream().map(FormedWord::word).toList(), points);
-        } catch (RuntimeException e) {
-            // Invalid words and any other failure: never leave this move's tiles behind
-            board.removeTiles(placed);
-            throw e;
         }
+        // If all positions in every formed word are new, then the submission doesn't connect to any existing tile on the board
+        else if (words.stream().allMatch(word -> newPlacements.containsAll(word.positions()))) {
+            throw new InvalidMoveException("Tiles must connect to a word already on the board");
+        }
+
+        if (words.isEmpty()) throw new InvalidMoveException("A move must form a word of at least two letters");
+
+        // 3.
+        for (FormedWord word : words) {
+            if (!validateWord(word.word())) throw new InvalidMoveException(word.word() + " is not a word");
+        }
+
+        // 4.
+        int points = 0;
+        for (FormedWord word : words) {
+            points += scoreWord(board, word, newPlacements);
+        }
+        if (submission.tiles().size() == ScoreCalculator.BINGO_LENGTH) {
+            points += ScoreCalculator.BINGO_SCORE;
+        }
+
+        return new TurnResult(submission, words.stream().map(FormedWord::word).toList(), points);
     }
 
     /**

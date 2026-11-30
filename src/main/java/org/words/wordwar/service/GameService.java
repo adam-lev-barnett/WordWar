@@ -43,7 +43,7 @@ public class GameService {
     public GameStateResponse submitMove(UUID gameId, String playerName, MoveRequest move) {
         Game game = getGame(gameId);
         // TODO: find the player by name, and reject the move if it isn't their turn
-        // TODO: build a Submission: each placement's rackIndex -> that player's LetterTile, at BoardPosition(row, col)
+        // TODO: build a Submission: each placement's handIndex -> that player's LetterTile, at BoardPosition(row, col)
         // TODO: have the game process the turn (Game.submitMove)
         // TODO: build the new state and broadcast(gameId, state) so both players see the move
         throw new UnsupportedOperationException("submitMove isn't written yet");
