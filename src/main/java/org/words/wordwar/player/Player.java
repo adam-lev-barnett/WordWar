@@ -39,17 +39,19 @@ public class Player {
         return name;
     }
 
-    public void removeTileFromHand(Submission submission) {
+    public void removeTilesFromHand(Submission submission) {
         for (LetterTile tile : submission.tiles()) {
             // nothing happens if the tile doesn't exist
             hand.remove(tile);
         }
     }
 
-    public void returnTilesToHand(Submission submission) {
-        hand.addAll(submission.tiles());
+    public void swapHands(Player other) {
+        List<LetterTile> tempHand =  new ArrayList<>(hand);
+        hand.clear();
+        hand.addAll(other.hand);
+        other.hand.clear();
+        other.hand.addAll(tempHand);
     }
-
-
 
 }

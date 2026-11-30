@@ -115,7 +115,9 @@ public class Game {
         try {
             // On success the tiles stay on the board, which makes the move final
             TurnResult result = ruleSet.processor().processTurn(board, submission);
-            // TODO: add result.points() to this player's score, remove the played tiles from their hand, draw
+            // The move counted: its tiles now belong to the board, not the hand
+            player.removeTilesFromHand(submission);
+            // TODO: draw back up to 7
 
             //& Process points
             if (isP1sTurn) addP1Points(result.points());

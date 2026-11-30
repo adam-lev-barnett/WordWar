@@ -8,7 +8,10 @@ import org.words.wordwar.mechanics.dictionary.Dictionary;
 import org.words.wordwar.mechanics.turn.Submission;
 import org.words.wordwar.mechanics.turn.TurnResult;
 import org.words.wordwar.mechanics.turn.scoring.ScoreCalculator;
+import org.words.wordwar.player.Player;
+import org.words.wordwar.tiles.LetterTile;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -104,5 +107,13 @@ public class TurnProcessorImpl implements TurnProcessor {
         }
 
         return score * multiplier;
+    }
+
+    public void swapHands(Player p1, Player p2) {
+        List<LetterTile> tempHand =  new ArrayList<>(p1.getHand());
+        p1.getHand().clear();
+        p1.getHand().addAll(p2.getHand());
+        p2.getHand().clear();
+        p2.getHand().addAll(tempHand);
     }
 }

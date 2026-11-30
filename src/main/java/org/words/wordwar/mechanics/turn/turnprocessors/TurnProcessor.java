@@ -16,4 +16,5 @@ public interface TurnProcessor {
      * stay on the board; the caller (Game) undoes an invalid one with GameBoard.undoMove.
      */
     TurnResult processTurn(GameBoard board, Submission submission);
+
 }
