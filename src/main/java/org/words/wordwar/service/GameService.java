@@ -1,5 +1,6 @@
 package org.words.wordwar.service;
 
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -9,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.words.wordwar.board.BoardPosition;
 import org.words.wordwar.exceptions.BadTurnException;
+import org.words.wordwar.exceptions.InvalidMoveException;
 import org.words.wordwar.game.Game;
 import org.words.wordwar.mechanics.turn.Submission;
 import org.words.wordwar.mechanics.turn.TilePlacement;
@@ -23,7 +25,9 @@ import org.words.wordwar.web.dto.MoveRequest;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -80,8 +84,9 @@ public class GameService {
     public GameStateResponse submitMove(UUID gameId, String playerName, MoveRequest move) {
         Game game = getGame(gameId);
 
-        // TODO: find the player by name, and reject the move if it isn't their turn
-        if (playerName == null || playerName.isBlank()) throw new GameNotFoundException(gameId);
+        if (playerName == null || playerName.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing player name");
+        }
 
         Player currentPlayer = game.getCurrentPlayer();
         if (currentPlayer == null) {
@@ -93,20 +98,35 @@ public class GameService {
         }
 
         // TODO: build a Submission: each placement's handIndex -> that player's LetterTile, at BoardPosition(row, col)
-        List<TilePlacement> tilesToPlace = new ArrayList<>();
-
-        for (MoveRequest.Placement placement : move.placements()) {
-            BoardPosition position = new BoardPosition(placement.row(),  placement.col());
-            LetterTile tile = currentPlayer.getHand().get(placement.handIndex());
-            tilesToPlace.add(new TilePlacement(tile, position));
-        }
-
-        Submission submission = new Submission(tilesToPlace);
+        Submission submission = buildSubmission(move, currentPlayer);
         game.submitMove(currentPlayer, submission);
 
         GameStateResponse response = GameStateResponse.buildResponse(getGame(gameId));
         broadcast(gameId, response);
         return response;
+    }
+
+    private static @NonNull Submission buildSubmission(MoveRequest move, Player currentPlayer) {
+        List<TilePlacement> tilesToPlace = new ArrayList<>();
+        List<LetterTile> hand = currentPlayer.getHand();
+        Set<Integer> usedHandIndexes = new HashSet<>();
+
+        for (MoveRequest.Placement placement : move.placements()) {
+            int handIndex = placement.handIndex();
+            if (handIndex < 0 || handIndex >= hand.size()) {
+                throw new InvalidMoveException("No tile at hand position " + handIndex);
+            }
+
+            if (!usedHandIndexes.add(handIndex)) {
+                throw new InvalidMoveException("The same tile was placed twice");
+            }
+
+            BoardPosition position = new BoardPosition(placement.row(),  placement.col());
+            LetterTile tile = hand.get(handIndex);
+            tilesToPlace.add(new TilePlacement(tile, position));
+        }
+
+        return new Submission(tilesToPlace);
     }
 
     private Game getGame(UUID gameId) {
