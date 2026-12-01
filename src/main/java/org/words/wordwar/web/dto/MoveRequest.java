@@ -13,4 +13,5 @@ public record MoveRequest(List<Placement> placements) {
     public record Placement(int handIndex, int row, int col) {
         // TODO: blank tiles need the letter the player chose
     }
+
 }

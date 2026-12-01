@@ -109,7 +109,7 @@ public class Game {
         letterBag.drawTiles(p2);
     }
 
-    private void submitMove(Player player, Submission submission) {
+    public void submitMove(Player player, Submission submission) {
         if (!player.equals(getCurrentPlayer())) throw new InvalidMoveException("It is not your turn");
 
         try {

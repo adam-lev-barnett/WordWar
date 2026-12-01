@@ -1,19 +1,27 @@
 package org.words.wordwar.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.words.wordwar.board.BoardPosition;
+import org.words.wordwar.exceptions.BadTurnException;
 import org.words.wordwar.game.Game;
+import org.words.wordwar.mechanics.turn.Submission;
+import org.words.wordwar.mechanics.turn.TilePlacement;
 import org.words.wordwar.player.Player;
 import org.words.wordwar.repository.GameRepository;
 import org.words.wordwar.repository.UserRepository;
+import org.words.wordwar.tiles.LetterTile;
 import org.words.wordwar.user.User;
 import org.words.wordwar.web.dto.CreateGameRequest;
 import org.words.wordwar.web.dto.GameStateResponse;
 import org.words.wordwar.web.dto.MoveRequest;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -29,6 +37,7 @@ public class GameService {
     private final GameRepository gameRepository;
     private final SimpMessagingTemplate messagingTemplate;
     private final UserRepository userRepository;
+    private static final Logger LOGGER = LoggerFactory.getLogger(GameService.class);
 
     public GameService(GameRepository gameRepository, SimpMessagingTemplate messagingTemplate, UserRepository userRepository) {
         this.gameRepository = gameRepository;
@@ -65,16 +74,39 @@ public class GameService {
 
     @Transactional(readOnly = true)
     public GameStateResponse getGameState(UUID gameId) {
-        return GameStateResponse.from(getGame(gameId));
+        return GameStateResponse.buildResponse(getGame(gameId));
     }
 
     public GameStateResponse submitMove(UUID gameId, String playerName, MoveRequest move) {
         Game game = getGame(gameId);
+
         // TODO: find the player by name, and reject the move if it isn't their turn
+        if (playerName == null || playerName.isBlank()) throw new GameNotFoundException(gameId);
+
+        Player currentPlayer = game.getCurrentPlayer();
+        if (currentPlayer == null) {
+            LOGGER.warn("Game {} has no current player", gameId);
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Current player not found");
+        }
+        if (!currentPlayer.getName().equals(playerName)) {
+            throw new BadTurnException("Player " + playerName + " is not the same as current player: " + currentPlayer.getName());
+        }
+
         // TODO: build a Submission: each placement's handIndex -> that player's LetterTile, at BoardPosition(row, col)
-        // TODO: have the game process the turn (Game.submitMove)
-        // TODO: build the new state and broadcast(gameId, state) so both players see the move
-        throw new UnsupportedOperationException("submitMove isn't written yet");
+        List<TilePlacement> tilesToPlace = new ArrayList<>();
+
+        for (MoveRequest.Placement placement : move.placements()) {
+            BoardPosition position = new BoardPosition(placement.row(),  placement.col());
+            LetterTile tile = currentPlayer.getHand().get(placement.handIndex());
+            tilesToPlace.add(new TilePlacement(tile, position));
+        }
+
+        Submission submission = new Submission(tilesToPlace);
+        game.submitMove(currentPlayer, submission);
+
+        GameStateResponse response = GameStateResponse.buildResponse(getGame(gameId));
+        broadcast(gameId, response);
+        return response;
     }
 
     private Game getGame(UUID gameId) {

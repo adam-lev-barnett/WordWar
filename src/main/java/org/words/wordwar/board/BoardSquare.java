@@ -43,7 +43,4 @@ public class BoardSquare {
     public String toString() {
         return this.effect.toString();
     }
-
-
-
 }

@@ -4,7 +4,6 @@ import org.words.wordwar.board.BoardPosition;
 import org.words.wordwar.board.BoardSquareEffect;
 import org.words.wordwar.board.GameBoard;
 import org.words.wordwar.game.Game;
-import org.words.wordwar.player.Player;
 import org.words.wordwar.tiles.LetterTile;
 
 import java.util.ArrayList;
@@ -32,7 +31,7 @@ public record GameStateResponse(
     public record PlayerView(String name, int score) {}
 
     /** Reads the state out of a loaded game. Call it inside the transaction that loaded the game. */
-    public static GameStateResponse from(Game game) {
+    public static GameStateResponse buildResponse(Game game) {
         return new GameStateResponse(
                 game.getId(),
                 buildBoardView(game.getBoard()),
