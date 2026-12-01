@@ -12,7 +12,7 @@ public record BoardPosition(
         @Column(name = "board_col") int col) {
 
     /** The next square along a direction (right for horizontal, down for vertical). */
-    public BoardPosition next(Direction direction) {
+    public BoardPosition getNext(Direction direction) {
         return direction == Direction.HORIZONTAL
                 ? new BoardPosition(row, col + 1)
                 : new BoardPosition(row + 1, col);

@@ -3,8 +3,6 @@ package org.words.wordwar.mechanics.turn;
 import org.words.wordwar.board.BoardPosition;
 import org.words.wordwar.exceptions.InvalidMoveException;
 import org.words.wordwar.mechanics.pieceplacement.Direction;
-import org.words.wordwar.mechanics.turn.Submission;
-import org.words.wordwar.mechanics.turn.TilePlacement;
 import org.junit.jupiter.api.Test;
 import org.words.wordwar.tiles.LetterTile;
 import org.words.wordwar.tiles.TileFactory;
@@ -13,7 +11,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Submission.direction(): the shape checks that don't need the board. */
+/** Submission.getDirection(): the shape checks that don't need the board. */
 public class SubmissionTest {
 
     // ---------- Helpers ----------
@@ -34,46 +32,46 @@ public class SubmissionTest {
         return new Submission(List.of(placements));
     }
 
-    // ---------- direction() ----------
+    // ---------- getDirection() ----------
 
     @Test
-    void direction_tilesInOneRow_horizontal() {
+    void getDirection_tilesInOneRow_horizontal() {
         // Out of board order on purpose: the order tiles were placed in doesn't matter
         Submission row = submission(at('T', 7, 8), at('C', 7, 6), at('A', 7, 7));
 
-        assertEquals(Direction.HORIZONTAL, row.direction());
+        assertEquals(Direction.HORIZONTAL, row.getDirection());
     }
 
     @Test
-    void direction_tilesInOneColumn_vertical() {
+    void getDirection_tilesInOneColumn_vertical() {
         Submission column = submission(at('C', 6, 7), at('A', 7, 7), at('T', 8, 7));
 
-        assertEquals(Direction.VERTICAL, column.direction());
+        assertEquals(Direction.VERTICAL, column.getDirection());
     }
 
     @Test
-    void direction_singleTile_horizontal() {
-        assertEquals(Direction.HORIZONTAL, submission(at('A', 7, 7)).direction());
+    void getDirection_singleTile_horizontal() {
+        assertEquals(Direction.HORIZONTAL, submission(at('A', 7, 7)).getDirection());
     }
 
     @Test
-    void direction_tilesNotInOneLine_throws() {
+    void getDirection_tilesNotInOneLine_throws() {
         Submission diagonal = submission(at('C', 7, 7), at('A', 8, 8));
 
-        assertThrows(InvalidMoveException.class, diagonal::direction);
+        assertThrows(InvalidMoveException.class, diagonal::getDirection);
     }
 
     @Test
-    void direction_twoTilesOnSameSquare_throws() {
+    void getDirection_twoTilesOnSameSquare_throws() {
         Submission stacked = submission(at('C', 7, 7), at('A', 7, 7));
 
-        assertThrows(InvalidMoveException.class, stacked::direction);
+        assertThrows(InvalidMoveException.class, stacked::getDirection);
     }
 
     @Test
-    void direction_noTiles_throws() {
+    void getDirection_noTiles_throws() {
         Submission empty = submission();
 
-        assertThrows(InvalidMoveException.class, empty::direction);
+        assertThrows(InvalidMoveException.class, empty::getDirection);
     }
 }

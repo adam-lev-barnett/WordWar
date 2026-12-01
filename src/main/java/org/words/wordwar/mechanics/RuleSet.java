@@ -12,7 +12,7 @@ public enum RuleSet {
         this.processor = processor;
     }
 
-    public TurnProcessor processor() {
+    public TurnProcessor getProcessor() {
         return processor;
     }
 }

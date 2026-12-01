@@ -42,14 +42,14 @@ These block a playable game.
 
 ## Phase 1: A turn in `Game`
 
-- [x] **`Game` knows its rules:** it stores a `RuleSet` (`mechanics.RuleSet`), and `ruleSet.processor()` gives the `TurnProcessor` (`TurnProcessorImpl` for standard rules), including after a game is loaded.
+- [x] **`Game` knows its rules:** it stores a `RuleSet` (`mechanics.RuleSet`), and `ruleSet.getProcessor()` gives the `TurnProcessor` (`TurnProcessorImpl` for standard rules), including after a game is loaded.
 - [x] Track whose turn it is. Player 1 starts. Stored as `Game.isP1sTurn`, so it survives saving and loading.
 - [ ] **Deal the opening hands:** 7 tiles each when the game is created.
 - [ ] **`GameService` builds the `Submission`:** each placement's `handIndex` must point to a tile in this player's hand, and no index may be used twice; otherwise the request is rejected. The `Submission` uses the **server's** `LetterTile`s at `BoardPosition(row, col)`.
 - [ ] **`Game.submitMove(player, submission)`:**
   1. Reject the move if it isn't this player's turn.
   2. **Hand check:** every tile in the submission must be in this player's hand. `LetterTile` doesn't override `equals`, so this checks for the same tile objects. It covers every caller, not just requests through `GameService`.
-  3. `ruleSet.processor().processTurn(board, submission)`; a valid move's tiles stay on the board. On any failure, `Game` undoes the move (`board.undoMove(submission)`), turns blanks back into `' '` (`TileFactory.revertBlank`) and rethrows, so the `InvalidMoveException` still reaches the API. *(Done.)*
+  3. `ruleSet.getProcessor().processTurn(board, submission)`; a valid move's tiles stay on the board. On any failure, `Game` undoes the move (`board.undoMove(submission)`), turns blanks back into `' '` (`TileFactory.revertBlank`) and rethrows, so the `InvalidMoveException` still reaches the API. *(Done.)*
   4. Add `TurnResult.points` to that player's score in `Game` (`addP1Points` / `addP2Points`).
   5. Remove the played tiles from the hand, then draw back up to 7. `drawTiles` returns `false` when the bag is empty: that's normal near the end of the game, not an error, and it feeds the end-of-game check (Phase 3).
   6. Switch to the other player. (`PLAY_TWO`, Phase 8, will need a turn with two submissions before drawing and switching, so don't assume exactly one submission per turn.)

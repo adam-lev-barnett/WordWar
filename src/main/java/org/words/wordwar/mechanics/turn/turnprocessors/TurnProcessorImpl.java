@@ -42,7 +42,7 @@ public class TurnProcessorImpl implements TurnProcessor {
 
         // 1-2. Place the tiles and collect every word. Throws with the board unchanged if the shape is wrong
         List<FormedWord> words = board.placeMove(submission);
-        List<BoardPosition> placed = submission.positions();
+        List<BoardPosition> placed = submission.getPositions();
 
         // Which squares are new: used for the connection check and for bonuses
         Set<BoardPosition> newPlacements = new HashSet<>(placed);
@@ -71,7 +71,7 @@ public class TurnProcessorImpl implements TurnProcessor {
         for (FormedWord word : words) {
             points += scoreWord(board, word, newPlacements);
         }
-        if (submission.tiles().size() == ScoreCalculator.BINGO_LENGTH) {
+        if (submission.getTiles().size() == ScoreCalculator.BINGO_LENGTH) {
             points += ScoreCalculator.BINGO_SCORE;
         }
 
@@ -109,6 +109,7 @@ public class TurnProcessorImpl implements TurnProcessor {
         return score * multiplier;
     }
 
+    //! Needs to happen AFTER drawing replacement tiles
     public void swapHands(Player p1, Player p2) {
         List<LetterTile> tempHand =  new ArrayList<>(p1.getHand());
         p1.getHand().clear();

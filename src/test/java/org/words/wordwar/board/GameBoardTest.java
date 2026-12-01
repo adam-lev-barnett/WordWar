@@ -290,7 +290,7 @@ public class GameBoardTest {
         Submission cat = submission(at('C', 7, 6), at('A', 7, 7), at('T', 7, 8));
         board.placeMove(cat);
 
-        board.removeTiles(cat.positions());
+        board.removeTiles(cat.getPositions());
 
         assertTrue(board.isEmpty());
     }
@@ -300,9 +300,9 @@ public class GameBoardTest {
         Submission cat = submission(at('C', 7, 6), at('A', 7, 7), at('T', 7, 8));
         board.placeMove(cat);
 
-        board.removeTiles(cat.positions());
+        board.removeTiles(cat.getPositions());
 
-        for (BoardPosition position : cat.positions()) {
+        for (BoardPosition position : cat.getPositions()) {
             assertNull(board.getTile(position));
         }
         // The squares are free again

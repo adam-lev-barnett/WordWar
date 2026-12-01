@@ -14,7 +14,7 @@ public record FormedWord(String word, Direction direction, List<BoardPosition> p
         positions = List.copyOf(positions);
     }
 
-    public int length() {
+    public int getLength() {
         return positions.size();
     }
 }

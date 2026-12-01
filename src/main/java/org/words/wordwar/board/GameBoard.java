@@ -20,7 +20,7 @@ import static org.words.wordwar.board.BoardSquareEffect.*;
 public class GameBoard {
 
     // The squares: the fixed layout plus the placed tiles. Not stored (JPA can't map an array, and the layout
-    // never changes). Built the first time it's needed, including after a game is loaded: see squares().
+    // never changes). Built the first time it's needed, including after a game is loaded: see getSquares().
     @Transient
     private BoardSquare[][] gameBoard;
 
@@ -29,17 +29,24 @@ public class GameBoard {
     @CollectionTable(name = "board_tiles")
     private List<TilePlacement> placedTiles = new ArrayList<>();
 
+    /** Rows and columns on the board. */
+    public static final int SIZE = 15;
+
     public static final BoardPosition CENTER = new BoardPosition(7, 7);
 
-    /** The squares, built from the layout and the stored tiles on first use. */
-    private BoardSquare[][] squares() {
-        if (gameBoard == null) {
-            gameBoard = buildLayout();
-            for (TilePlacement placement : placedTiles) {
-                gameBoard[placement.position().row()][placement.position().col()].setTile(placement.tile());
-            }
-        }
+    /** The grid. Built from the layout and stored tiles the first time it's needed after a load. */
+    private BoardSquare[][] getSquares() {
+        if (gameBoard == null) gameBoard = rebuildSquares();
         return gameBoard;
+    }
+
+    /** Builds the grid: the fixed layout plus every stored tile. */
+    private BoardSquare[][] rebuildSquares() {
+        BoardSquare[][] squares = buildLayout();
+        for (TilePlacement placement : placedTiles) {
+            squares[placement.position().row()][placement.position().col()].setTile(placement.tile());
+        }
+        return squares;
     }
 
     // Hard-coded dimensions for now to mimic Scrabble board
@@ -193,7 +200,7 @@ public class GameBoard {
     public String toString() {
         StringBuilder sb = new StringBuilder();
 
-        for (BoardSquare[] bs : squares()) {
+        for (BoardSquare[] bs : getSquares()) {
             sb.append(Arrays.toString(bs)).append("\n");
         }
 
@@ -211,8 +218,8 @@ public class GameBoard {
      *     plays around those letters (they still count in the word), never over them.
      */
     public List<FormedWord> placeMove(Submission submission) {
-        Direction direction = submission.direction();
-        List<BoardPosition> positions = submission.positions();
+        Direction direction = submission.getDirection();
+        List<BoardPosition> positions = submission.getPositions();
         for (BoardPosition position : positions) {
             if (!isOnBoard(position)) throw new InvalidMoveException("Tile placed off the board");
             if (getSquare(position).isFilled()) throw new InvalidMoveException("Square is already occupied");
@@ -260,12 +267,12 @@ public class GameBoard {
     private List<FormedWord> findCrossWords(FormedWord mainWord, List<BoardPosition> placed) {
         List<FormedWord> words = new ArrayList<>();
 
-        if (mainWord.length() > 1) words.add(mainWord);
+        if (mainWord.getLength() > 1) words.add(mainWord);
 
-        Direction crossDirection = mainWord.direction().perpendicular();
+        Direction crossDirection = mainWord.direction().getPerpendicular();
         for (BoardPosition position : placed) {
             FormedWord crossWord = walkWord(position, crossDirection);
-            if (crossWord.length() > 1) words.add(crossWord);
+            if (crossWord.getLength() > 1) words.add(crossWord);
         }
 
         return words;
@@ -283,7 +290,7 @@ public class GameBoard {
             positions.add(current);
             sb.append(getSquare(current).getTile().getLetter());
             if (current.equals(end)) break;
-            current = current.next(direction);
+            current = current.getNext(direction);
         }
 
         return new FormedWord(sb.toString(), direction, positions);
@@ -305,8 +312,8 @@ public class GameBoard {
         if (direction == null) throw new InvalidMoveException("Direction cannot be null");
 
         BoardPosition current = position;
-        while (isFilled(current.next(direction))) {
-            current = current.next(direction);
+        while (isFilled(current.getNext(direction))) {
+            current = current.getNext(direction);
         }
         return current;
     }
@@ -330,11 +337,11 @@ public class GameBoard {
     }
 
     private BoardSquare getSquare(BoardPosition position) {
-        return squares()[position.row()][position.col()];
+        return getSquares()[position.row()][position.col()];
     }
 
     private boolean isOnBoard(BoardPosition position) {
-        BoardSquare[][] squares = squares();
+        BoardSquare[][] squares = getSquares();
         return position.row() >= 0 && position.row() < squares.length
                 && position.col() >= 0 && position.col() < squares[position.row()].length;
     }

@@ -16,7 +16,7 @@ public enum ScoreCalculator {
     /** Scores a submission, given the effects of the board squares its tiles cover (same order as the tiles). */
     public int calculateScore(Submission submission, List<BoardSquareEffect> effects) {
         if (submission == null) return 0;
-        return calculateScore(submission.tiles(), effects, validateBingo(submission));
+        return calculateScore(submission.getTiles(), effects, validateBingo(submission));
     }
 
     //TODO

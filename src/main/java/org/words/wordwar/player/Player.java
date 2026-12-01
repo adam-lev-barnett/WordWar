@@ -40,7 +40,7 @@ public class Player {
     }
 
     public void removeTilesFromHand(Submission submission) {
-        for (LetterTile tile : submission.tiles()) {
+        for (LetterTile tile : submission.getTiles()) {
             // nothing happens if the tile doesn't exist
             hand.remove(tile);
         }

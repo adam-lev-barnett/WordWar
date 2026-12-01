@@ -1,14 +1,21 @@
 package org.words.wordwar.service;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import org.words.wordwar.game.Game;
+import org.words.wordwar.player.Player;
 import org.words.wordwar.repository.GameRepository;
+import org.words.wordwar.repository.UserRepository;
+import org.words.wordwar.user.User;
 import org.words.wordwar.web.dto.CreateGameRequest;
 import org.words.wordwar.web.dto.GameStateResponse;
 import org.words.wordwar.web.dto.MoveRequest;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -21,23 +28,44 @@ public class GameService {
 
     private final GameRepository gameRepository;
     private final SimpMessagingTemplate messagingTemplate;
+    private final UserRepository userRepository;
 
-    public GameService(GameRepository gameRepository, SimpMessagingTemplate messagingTemplate) {
+    public GameService(GameRepository gameRepository, SimpMessagingTemplate messagingTemplate, UserRepository userRepository) {
         this.gameRepository = gameRepository;
         this.messagingTemplate = messagingTemplate;
+        this.userRepository = userRepository;
     }
 
     public UUID createGame(CreateGameRequest request) {
-        // TODO: build the two Players from request.player1() and request.player2(), create the Game,
-        //  and deal each player their starting tiles. Save it with gameRepository.save(game) and return game.getId()
-        throw new UnsupportedOperationException("createGame isn't written yet");
+        List<Player> players = createPlayersFromUsers(request);
+        Game newGame = new Game(players.getFirst(), players.getLast());
+        gameRepository.save(newGame);
+        return newGame.getId();
+    }
+
+    /** Validates UserRepository contains users with the given usernames and converts them to Player objects for game creation*/
+    private List<Player> createPlayersFromUsers(CreateGameRequest request) {
+        User user1 = userRepository
+                .findByUsername(request.player1())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Could not find user with username " + request.player1()));
+
+        User user2 = userRepository
+                .findByUsername(request.player2())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Could not find user with username " + request.player2()));
+
+        Player p1 = new Player(user1);
+        Player p2 = new Player(user2);
+
+        return Arrays.asList(p1, p2);
     }
 
     @Transactional(readOnly = true)
     public GameStateResponse getGameState(UUID gameId) {
-        Game game = getGame(gameId);
-        // TODO: fill in the rest of the state from the game
-        return new GameStateResponse(gameId);
+        return GameStateResponse.from(getGame(gameId));
     }
 
     public GameStateResponse submitMove(UUID gameId, String playerName, MoveRequest move) {

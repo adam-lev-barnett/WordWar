@@ -5,7 +5,7 @@ public enum Direction {
     HORIZONTAL;
 
     /** The other direction: the one cross words run in. */
-    public Direction perpendicular() {
+    public Direction getPerpendicular() {
         return this == HORIZONTAL ? VERTICAL : HORIZONTAL;
     }
 }

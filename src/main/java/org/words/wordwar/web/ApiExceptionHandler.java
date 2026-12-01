@@ -16,13 +16,13 @@ public class ApiExceptionHandler {
     /** "Invalid move": the board has already been rolled back, so the UI returns the tiles to the player's hand. */
     @ExceptionHandler(InvalidMoveException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public Map<String, String> invalidMove(InvalidMoveException e) {
+    public Map<String, String> handleInvalidMove(InvalidMoveException e) {
         return Map.of("error", e.getMessage());
     }
 
     @ExceptionHandler(GameNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
-    public Map<String, String> gameNotFound(GameNotFoundException e) {
+    public Map<String, String> handleGameNotFound(GameNotFoundException e) {
         return Map.of("error", e.getMessage());
     }
 }

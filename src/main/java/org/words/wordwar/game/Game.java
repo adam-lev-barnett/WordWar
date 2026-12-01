@@ -44,7 +44,7 @@ public class Game {
     @Column
     private int p2Score;
 
-    // Whose turn it is. Stored, so it survives saving and loading; currentPlayer() turns it into a Player
+    // Whose turn it is. Stored, so it survives saving and loading; getCurrentPlayer() turns it into a Player
     private boolean isP1sTurn;
 
     // For JPA
@@ -59,7 +59,7 @@ public class Game {
         // Player 1 is the challenger and goes first
         isP1sTurn = true;
 
-        distributeTiles();
+        distributeStartingTiles();
     }
 
     public UUID getId() {
@@ -104,26 +104,28 @@ public class Game {
         this.p2Score += points;
     }
 
-    private void distributeTiles() {
+    private void distributeStartingTiles() {
         letterBag.drawTiles(p1);
         letterBag.drawTiles(p2);
     }
 
     private void submitMove(Player player, Submission submission) {
-        if (!player.equals(currentPlayer())) throw new InvalidMoveException("It is not your turn");
+        if (!player.equals(getCurrentPlayer())) throw new InvalidMoveException("It is not your turn");
 
         try {
             // On success the tiles stay on the board, which makes the move final
-            TurnResult result = ruleSet.processor().processTurn(board, submission);
+            TurnResult result = ruleSet.getProcessor().processTurn(board, submission);
             // The move counted: its tiles now belong to the board, not the hand
             player.removeTilesFromHand(submission);
-            // TODO: draw back up to 7
 
             //& Process points
             if (isP1sTurn) addP1Points(result.points());
             else addP2Points(result.points());
 
-
+            //& Draw new tiles
+            //! Player has to draw tiles before swapping hands effect happens. This call won't
+            //! effect anything because it only draws until the player's hand is filled
+            letterBag.drawTiles(player);
 
         } catch (RuntimeException e) {
             // Invalid move (or any other failure): put everything back the way it was before the move.
@@ -132,17 +134,16 @@ public class Game {
             revertBlanks(submission);
             throw e;
         }
-
         isP1sTurn = !isP1sTurn;
     }
 
-    private Player currentPlayer() {
+    public Player getCurrentPlayer() {
         return isP1sTurn ? p1 : p2;
     }
 
     /** Turns any blanks in a failed move back into blanks, so they return to the hand as ' '. */
     private void revertBlanks(Submission submission) {
-        for (LetterTile tile : submission.tiles()) {
+        for (LetterTile tile : submission.getTiles()) {
             try {
                 TileFactory.revertBlank(tile);
             } catch (InvalidTileException e) {
@@ -152,8 +153,8 @@ public class Game {
         }
     }
 
-
-
-
+    private void completeTurn() {
+        isP1sTurn = !isP1sTurn;
+    }
 
 }

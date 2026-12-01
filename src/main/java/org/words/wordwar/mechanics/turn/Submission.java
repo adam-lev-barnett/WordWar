@@ -20,11 +20,11 @@ public record Submission(List<TilePlacement> placements) {
         placements = List.copyOf(placements);
     }
 
-    public List<LetterTile> tiles() {
+    public List<LetterTile> getTiles() {
         return placements.stream().map(TilePlacement::tile).toList();
     }
 
-    public List<BoardPosition> positions() {
+    public List<BoardPosition> getPositions() {
         return placements.stream().map(TilePlacement::position).toList();
     }
 
@@ -32,8 +32,8 @@ public record Submission(List<TilePlacement> placements) {
      * The direction the tiles run in: HORIZONTAL if they're all in one row, VERTICAL if all in one column.
      * A single tile counts as horizontal.
      */
-    public Direction direction() {
-        List<BoardPosition> positions = positions();
+    public Direction getDirection() {
+        List<BoardPosition> positions = getPositions();
         if (positions.isEmpty()) throw new InvalidMoveException("No tiles placed");
         if (new HashSet<>(positions).size() != positions.size()) {
             throw new InvalidMoveException("Two tiles placed on the same square");
