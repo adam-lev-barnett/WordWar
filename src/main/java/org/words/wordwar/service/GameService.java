@@ -11,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.words.wordwar.board.BoardPosition;
 import org.words.wordwar.exceptions.BadTurnException;
 import org.words.wordwar.exceptions.InvalidMoveException;
+import org.words.wordwar.exceptions.InvalidTileException;
 import org.words.wordwar.game.Game;
 import org.words.wordwar.mechanics.turn.Submission;
 import org.words.wordwar.mechanics.turn.TilePlacement;
@@ -18,6 +19,7 @@ import org.words.wordwar.player.Player;
 import org.words.wordwar.repository.GameRepository;
 import org.words.wordwar.repository.UserRepository;
 import org.words.wordwar.tiles.LetterTile;
+import org.words.wordwar.tiles.TileFactory;
 import org.words.wordwar.user.User;
 import org.words.wordwar.web.dto.CreateGameRequest;
 import org.words.wordwar.web.dto.GameStateResponse;
@@ -123,7 +125,27 @@ public class GameService {
 
             BoardPosition position = new BoardPosition(placement.row(),  placement.col());
             LetterTile tile = hand.get(handIndex);
+
+            boolean isBlank = tile.getLetter() == TileFactory.BLANK;
+            Character blankLetter = placement.blankLetter();
+            if (isBlank && (blankLetter == null || !String.valueOf(blankLetter).matches("[A-Za-z]"))) {
+                throw new InvalidMoveException("Choose a letter for the blank");
+            }
+            if (!isBlank && blankLetter != null) throw new InvalidMoveException("Only a blank can be given a letter");
+
             tilesToPlace.add(new TilePlacement(tile, position));
+        }
+
+        // Blanks get their letters only once every placement has been checked, so a rejected request
+        // never leaves a blank with a letter. If the move itself is invalid, Game turns them back into blanks
+        for (MoveRequest.Placement placement : move.placements()) {
+            if (placement.blankLetter() == null) continue;
+            try {
+                TileFactory.convertBlank(hand.get(placement.handIndex()), placement.blankLetter());
+            } catch (InvalidTileException e) {
+                // Can't happen: the letter was checked above
+                throw new IllegalStateException(e);
+            }
         }
 
         return new Submission(tilesToPlace);

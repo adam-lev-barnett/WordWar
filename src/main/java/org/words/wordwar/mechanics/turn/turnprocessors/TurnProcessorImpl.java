@@ -69,7 +69,7 @@ public class TurnProcessorImpl implements TurnProcessor {
         // 4.
         int points = 0;
         for (FormedWord word : words) {
-            points += scoreWord(board, word, newPlacements);
+            points += ScoreCalculator.INSTANCE.scoreWord(board, word, newPlacements);
         }
         if (submission.getTiles().size() == ScoreCalculator.BINGO_LENGTH) {
             points += ScoreCalculator.BINGO_SCORE;
@@ -78,35 +78,14 @@ public class TurnProcessorImpl implements TurnProcessor {
         return new TurnResult(submission, words.stream().map(FormedWord::word).toList(), points);
     }
 
-    /**
-     * Scores one word, walking its squares from first letter to last. Every letter counts at face value;
-     * bonus squares apply only to tiles placed this turn. Bingo isn't included:
-     * it's added once per move, not once per word.
-     */
-    private int scoreWord(GameBoard board, FormedWord word, Set<BoardPosition> newPlacements) {
-        int score = 0;
+    public TurnResult processTurn(GameBoard board, Submission submission1, Submission submission2) throws Exception {
+        if (submission1 == null && submission2 == null) throw new InvalidMoveException("No tiles placed");
 
-        // Chance of multiple word multipliers. Multiplied by the appropriate factor after letter scoring
-        int multiplier = 1;
+        // If no second move submitted, process as normal
+        if (submission1 != null && submission2 == null) processTurn(board, submission1);
 
-        for (BoardPosition current : word.positions()) {
-            // New and existing tiles are both on the board by now, so read every tile from its square
-            int letterValue = board.getTile(current).getPointValue();
-
-            // Only tiles placed this turn get the square's bonus
-            if (newPlacements.contains(current)) {
-                switch (board.getEffect(current)) {
-                    case DOUBLE_LETTER_SCORE -> letterValue *= 2;
-                    case TRIPLE_LETTER_SCORE -> letterValue *= 3;
-                    case DOUBLE_WORD_SCORE -> multiplier *= 2;
-                    case TRIPLE_WORD_SCORE -> multiplier *= 3;
-                    default -> { }
-                }
-            }
-            score += letterValue;
-        }
-
-        return score * multiplier;
+        //TODO finish method for playing two words
+        throw new Exception("Method incomplete");
     }
 
     //! Needs to happen AFTER drawing replacement tiles

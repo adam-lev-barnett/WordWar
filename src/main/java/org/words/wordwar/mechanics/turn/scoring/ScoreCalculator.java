@@ -1,22 +1,50 @@
 package org.words.wordwar.mechanics.turn.scoring;
 
+import org.words.wordwar.board.BoardPosition;
 import org.words.wordwar.board.BoardSquareEffect;
+import org.words.wordwar.board.FormedWord;
+import org.words.wordwar.board.GameBoard;
 import org.words.wordwar.mechanics.turn.Submission;
 import org.words.wordwar.tiles.LetterTile;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 public enum ScoreCalculator {
     INSTANCE;
     public static final int BINGO_LENGTH = 7;
     public static final int BINGO_SCORE = 50;
 
+    /**
+     * Scores one word, walking its squares from first letter to last. Every letter counts at face value;
+     * bonus squares apply only to tiles placed this turn. Bingo isn't included:
+     * it's added once per move, not once per word.
+     */
+    public int scoreWord(GameBoard board, FormedWord word, Set<BoardPosition> newPlacements) {
+        int score = 0;
 
-    /** Scores a submission, given the effects of the board squares its tiles cover (same order as the tiles). */
-    public int calculateScore(Submission submission, List<BoardSquareEffect> effects) {
-        if (submission == null) return 0;
-        return calculateScore(submission.getTiles(), effects, validateBingo(submission));
+        // Chance of multiple word multipliers. Multiplied by the appropriate factor after letter scoring
+        int multiplier = 1;
+
+        for (BoardPosition current : word.positions()) {
+            // New and existing tiles are both on the board by now, so read every tile from its square
+            int letterValue = board.getTile(current).getPointValue();
+
+            // Only tiles placed this turn get the square's bonus
+            if (newPlacements.contains(current)) {
+                switch (board.getEffect(current)) {
+                    case DOUBLE_LETTER_SCORE -> letterValue *= 2;
+                    case TRIPLE_LETTER_SCORE -> letterValue *= 3;
+                    case DOUBLE_WORD_SCORE -> multiplier *= 2;
+                    case TRIPLE_WORD_SCORE -> multiplier *= 3;
+                    default -> { }
+                }
+            }
+            score += letterValue;
+        }
+
+        return score * multiplier;
     }
 
     //TODO
@@ -24,27 +52,4 @@ public enum ScoreCalculator {
         return false;
     }
 
-    public int calculateScore(List<LetterTile> tiles, List<BoardSquareEffect> effects, boolean isBingo) {
-        if (tiles == null || tiles.isEmpty()) return 0;
-        if (effects == null) effects = new ArrayList<>();
-
-        int score = 0;
-        int wordMultiplier = 1;
-
-        for (int i = 0; i < tiles.size(); i++) {
-            LetterTile tile = tiles.get(i);
-
-            switch (effects.get(i)) {
-                case DOUBLE_LETTER_SCORE -> score += 2 * tile.getPointValue();
-                case TRIPLE_LETTER_SCORE ->  score += 3 * tile.getPointValue();
-                case DOUBLE_WORD_SCORE -> wordMultiplier *= 2;
-                case TRIPLE_WORD_SCORE -> wordMultiplier *= 3;
-            }
-
-        }
-
-        if (isBingo) score += 50;
-        return wordMultiplier * score;
-
-    }
 }

@@ -40,7 +40,7 @@ public class LetterTile {
     // By default, letters will be uppercase
     public void setLetter(char letter) throws InvalidTileException {
         boolean isLetter = (letter >= 'A' && letter <= 'Z') || (letter >= 'a' && letter <= 'z');
-        if (!isLetter && letter != ' ') {
+        if (!isLetter && letter != TileFactory.BLANK) {
             throw new InvalidTileException();
         }
         this.letter = Character.toUpperCase(letter);

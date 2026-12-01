@@ -9,9 +9,11 @@ import java.util.List;
  */
 public record MoveRequest(List<Placement> placements) {
 
-    /** One tile from the hand (handIndex) onto a square (row, col). */
-    public record Placement(int handIndex, int row, int col) {
-        // TODO: blank tiles need the letter the player chose
+    /**
+     * One tile from the hand (handIndex) onto a square (row, col).
+     * blankLetter is the letter the player chose when the tile is a blank, and null for any other tile.
+     */
+    public record Placement(int handIndex, int row, int col, Character blankLetter) {
     }
 
 }

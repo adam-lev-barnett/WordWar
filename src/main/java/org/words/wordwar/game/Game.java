@@ -13,6 +13,8 @@ import org.words.wordwar.tiles.LetterBag;
 import org.words.wordwar.tiles.LetterTile;
 import org.words.wordwar.tiles.TileFactory;
 
+import java.util.HashSet;
+import java.util.List;
 import java.util.UUID;
 
 /** A game in progress. Saving a Game also saves its players, board and bag. */
@@ -46,6 +48,10 @@ public class Game {
 
     // Whose turn it is. Stored, so it survives saving and loading; getCurrentPlayer() turns it into a Player
     private boolean isP1sTurn;
+
+    // Passes, exchanges and 0-point moves in a row, by either player. Any move that scores resets it.
+    // Six in a row ends the game
+    private int scorelessTurns;
 
     // For JPA
     protected Game() {}
@@ -122,6 +128,9 @@ public class Game {
             if (isP1sTurn) addP1Points(result.points());
             else addP2Points(result.points());
 
+            if (result.points() == 0) scorelessTurns++;
+            else scorelessTurns = 0;
+
             //& Draw new tiles
             //! Player has to draw tiles before swapping hands effect happens. This call won't
             //! effect anything because it only draws until the player's hand is filled
@@ -137,17 +146,61 @@ public class Game {
         isP1sTurn = !isP1sTurn;
     }
 
+    /** The player skips their turn. Scores 0. */
+    public void pass(Player player) {
+        if (!player.equals(getCurrentPlayer())) throw new InvalidMoveException("It is not your turn");
+        scorelessTurns++;
+        completeTurn();
+    }
+
+    /**
+     * The player swaps some of their tiles for new ones from the bag. Scores 0.
+     * Allowed only while the bag has at least 7 tiles. As in standard play, the new tiles are drawn
+     * before the old ones go back in the bag, so the player can't draw back the tiles they gave up.
+     */
+    public void exchangeTiles(Player player, List<LetterTile> tiles) {
+        if (!player.equals(getCurrentPlayer())) throw new InvalidMoveException("It is not your turn");
+        if (tiles == null || tiles.isEmpty()) throw new InvalidMoveException("Choose at least one tile to exchange");
+        if (letterBag.getTileCount() < LetterBag.MAX_TILES) {
+            throw new InvalidMoveException("Tiles can only be exchanged while the bag has at least "
+                    + LetterBag.MAX_TILES + " tiles");
+        }
+
+        // Checked before anything changes. LetterTile doesn't override equals, so these compare the same tile objects
+        if (new HashSet<>(tiles).size() != tiles.size()) {
+            throw new InvalidMoveException("The same tile was chosen twice");
+        }
+        if (!player.getHand().containsAll(tiles)) throw new InvalidMoveException("Those tiles aren't in your hand");
+
+        player.getHand().removeAll(tiles);
+        letterBag.drawTiles(player);
+        try {
+            letterBag.returnTile(tiles);
+        } catch (InvalidTileException e) {
+            // Can't happen: tiles was checked for null above
+            throw new IllegalStateException(e);
+        }
+
+        scorelessTurns++;
+        completeTurn();
+    }
+
+    /** Scoreless turns in a row: passes, exchanges and 0-point moves. */
+    public int getScorelessTurns() {
+        return scorelessTurns;
+    }
+
     public Player getCurrentPlayer() {
         return isP1sTurn ? p1 : p2;
     }
 
-    /** Turns any blanks in a failed move back into blanks, so they return to the hand as ' '. */
+    /** Turns any blanks in a failed move back into blanks, so they return to the hand as TileFactory.BLANK. */
     private void revertBlanks(Submission submission) {
         for (LetterTile tile : submission.getTiles()) {
             try {
                 TileFactory.revertBlank(tile);
             } catch (InvalidTileException e) {
-                // Can't happen: ' ' is always a valid letter
+                // Can't happen: BLANK is always a valid letter
                 throw new IllegalStateException(e);
             }
         }

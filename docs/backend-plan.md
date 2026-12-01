@@ -24,7 +24,7 @@ What's left to build on the back end, in the order it can be built. Each phase l
 - **Moves arrive over REST, and state goes out over WebSocket** (`/topic/games/{gameId}`). The player is identified by the `X-Player` header until login exists.
 - **An invalid submission doesn't use up the turn.** The tiles go back to the hand and the player tries again (the board has already been rolled back).
 - **Resigning is an automatic loss** for the player who resigns and a win for the opponent, whatever the scores.
-- **A blank in a failed move goes back to being a blank** (`' '`) when it returns to the hand.
+- **A blank in a failed move goes back to being a blank** (`TileFactory.BLANK`, `'#'`) when it returns to the hand.
 - **Games are saved as JPA entities.**
 - **The turn rules live in `Game`** (and the classes it's made of). `GameService` only translates requests into game objects (game ID → `Game`, `X-Player` → `Player`, `handIndex` → `LetterTile`), then saves and broadcasts.
 
@@ -49,7 +49,7 @@ These block a playable game.
 - [ ] **`Game.submitMove(player, submission)`:**
   1. Reject the move if it isn't this player's turn.
   2. **Hand check:** every tile in the submission must be in this player's hand. `LetterTile` doesn't override `equals`, so this checks for the same tile objects. It covers every caller, not just requests through `GameService`.
-  3. `ruleSet.getProcessor().processTurn(board, submission)`; a valid move's tiles stay on the board. On any failure, `Game` undoes the move (`board.undoMove(submission)`), turns blanks back into `' '` (`TileFactory.revertBlank`) and rethrows, so the `InvalidMoveException` still reaches the API. *(Done.)*
+  3. `ruleSet.getProcessor().processTurn(board, submission)`; a valid move's tiles stay on the board. On any failure, `Game` undoes the move (`board.undoMove(submission)`), turns blanks back into `TileFactory.BLANK` (`TileFactory.revertBlank`) and rethrows, so the `InvalidMoveException` still reaches the API. *(Done.)*
   4. Add `TurnResult.points` to that player's score in `Game` (`addP1Points` / `addP2Points`).
   5. Remove the played tiles from the hand, then draw back up to 7. `drawTiles` returns `false` when the bag is empty: that's normal near the end of the game, not an error, and it feeds the end-of-game check (Phase 3).
   6. Switch to the other player. (`PLAY_TWO`, Phase 8, will need a turn with two submissions before drawing and switching, so don't assume exactly one submission per turn.)
@@ -57,15 +57,15 @@ These block a playable game.
 
 ## Phase 2: The other turn actions
 
-- [ ] **Pass:** scores 0 and switches players.
-- [ ] **Exchange:** return any number of tiles from the hand (chosen by `handIndex`) to the bag and draw the same number. Only allowed when the bag has at least 7 tiles. Scores 0. Uses `LetterBag.returnTile` (which reshuffles).
-- [ ] **Blanks:**
+- [x] **Pass:** scores 0 and switches players. `Game.pass(player)`.
+- [x] **Exchange:** return any number of tiles from the hand (chosen by `handIndex`) to the bag and draw the same number. Only allowed when the bag has at least 7 tiles. Scores 0. Uses `LetterBag.returnTile` (which reshuffles). `Game.exchangeTiles(player, tiles)` draws the new tiles before returning the old ones. Turning `handIndex`es into tiles is left for `GameService` with the endpoint (Phase 4).
+- [x] **Blanks:** `MoveRequest.Placement.blankLetter`; `GameService.buildSubmission` checks it and sets it with `TileFactory.convertBlank`.
   - A placement of a blank carries the letter the player chose (`MoveRequest.Placement`).
   - The server sets that letter on the blank before validating.
   - The blank keeps that letter for the rest of the game and scores 0.
-  - If the move is invalid, the blank goes back to the hand as a blank again (`' '`).
-  - **Check that blanks survive saving:** an unplayed blank is stored as `' '` in a one-character column. Add a save-and-reload test to make sure H2 doesn't trim it to an empty value.
-- [ ] **Scoreless-turn counter:** count passes, exchanges and 0-point moves in a row, and reset it on any move that scores. Phase 3 uses it.
+  - If the move is invalid, the blank goes back to the hand as a blank again (`TileFactory.BLANK`).
+  - An unplayed blank holds `TileFactory.BLANK` (`'#'`), not a space, so a one-character column can't trim it when it's saved.
+- [x] **Scoreless-turn counter:** `Game.scorelessTurns` (`getScorelessTurns()`). count passes, exchanges and 0-point moves in a row, and reset it on any move that scores. Phase 3 uses it.
 
 ## Phase 3: End of game
 

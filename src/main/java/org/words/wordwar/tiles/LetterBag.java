@@ -33,7 +33,7 @@ public class LetterBag {
     private final List<LetterTile> tiles = new ArrayList<>();
 
     /** Maximum number of tiles allowed in a given player's hand*/
-    private final static int MAX_TILES = 7;
+    public final static int MAX_TILES = 7;
 
 
     // Counts of each letter for populating bag of tiles
@@ -64,7 +64,7 @@ public class LetterBag {
         lettersDistribution.put('X', 1);
         lettersDistribution.put('Y', 2);
         lettersDistribution.put('Z', 1);
-        lettersDistribution.put(' ', 3);
+        lettersDistribution.put(TileFactory.BLANK, 3);
     }
 
     // Upon instantiation, letter tiles are automatically generated, and the bag is filled.
@@ -124,6 +124,11 @@ public class LetterBag {
      * Abstraction of the actual tile deque because draw tile logic will be in player turn class.*/
     public boolean isEmpty() {
         return bag.isEmpty();
+    }
+
+    /** How many tiles are left in the bag. */
+    public int getTileCount() {
+        return bag.size();
     }
 
 
