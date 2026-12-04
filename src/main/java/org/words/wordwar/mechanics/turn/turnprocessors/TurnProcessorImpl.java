@@ -66,14 +66,12 @@ public class TurnProcessorImpl implements TurnProcessor {
             if (!validateWord(word.word())) throw new InvalidMoveException(word.word() + " is not a word");
         }
 
-        // 4.
+        // 4. Scores all tiles, effects, and adds bingo bonus if applicable
         int points = 0;
         for (FormedWord word : words) {
             points += ScoreCalculator.INSTANCE.scoreWord(board, word, newPlacements);
         }
-        if (submission.getTiles().size() == ScoreCalculator.BINGO_LENGTH) {
-            points += ScoreCalculator.BINGO_SCORE;
-        }
+        points += ScoreCalculator.INSTANCE.getBingoBonus(newPlacements);
 
         return new TurnResult(submission, words.stream().map(FormedWord::word).toList(), points);
     }

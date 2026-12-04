@@ -18,8 +18,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * ScoreCalculator.scoreWord on its own. Words go down with GameBoard.placeMove, which skips the rules.
- * Point values: A, T = 1, C = 3, blank = 0.
- * Squares used: (7,7) center = double word, (8,8) = double letter, (9,9) = triple letter. The rest are plain.
+ * Point values: A, S, T = 1, C = 3, K = 5, blank = 0.
+ * Squares used: (7,7) center = double word, (8,8) = double letter, (9,9) and (1,5) = triple letter. The rest are plain.
  */
 public class ScoreCalculatorTest {
 
@@ -117,5 +117,18 @@ public class ScoreCalculatorTest {
         FormedWord cat = place(at(blank, 7, 6), at(tile('A'), 7, 7), at(tile('T'), 7, 8));
 
         assertEquals(4, score(board, cat, positionsOf(cat))); // (C0 + A1 + T1) x 2
+    }
+
+    @Test
+    void score_bingo_applied_with_placing_max_tiles_in_hand() {
+        // Row 1: triple letter at (1,5), the rest of cols 1-7 plain. All 7 tiles are new
+        FormedWord attacks = place(at(tile('A'), 1, 1), at(tile('T'), 1, 2), at(tile('T'), 1, 3),
+                at(tile('A'), 1, 4), at(tile('C'), 1, 5), at(tile('K'), 1, 6), at(tile('S'), 1, 7));
+
+        Set<BoardPosition> newPlacements = positionsOf(attacks);
+        int points = score(board, attacks, newPlacements) + ScoreCalculator.INSTANCE.getBingoBonus(newPlacements);
+
+        // A1 + T1 + T1 + A1 + C3x3 + K5 + S1 = 19, + 50 bingo = 69
+        assertEquals(19 + ScoreCalculator.BINGO_SCORE, points);
     }
 }

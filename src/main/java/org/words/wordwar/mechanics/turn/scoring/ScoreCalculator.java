@@ -47,6 +47,11 @@ public enum ScoreCalculator {
         return score * multiplier;
     }
 
+    /** The bingo bonus for a whole move: added once per move, not once per word. */
+    public int getBingoBonus(Set<BoardPosition> newPlacements) {
+        return newPlacements.size() >= BINGO_LENGTH ? BINGO_SCORE : 0;
+    }
+
     //TODO
     public boolean validateBingo(Submission submission) {
         return false;
