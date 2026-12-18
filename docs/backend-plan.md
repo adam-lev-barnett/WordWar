@@ -65,16 +65,14 @@ These block a playable game.
   - The blank keeps that letter for the rest of the game and scores 0.
   - If the move is invalid, the blank goes back to the hand as a blank again (`TileFactory.BLANK`).
   - An unplayed blank holds `TileFactory.BLANK` (`'#'`), not a space, so a one-character column can't trim it when it's saved.
-- [x] **Scoreless-turn counter:** `Game.scorelessTurns` (`getScorelessTurns()`). count passes, exchanges and 0-point moves in a row, and reset it on any move that scores. Phase 3 uses it.
+- [x] **Consecutive-pass counter:** `Game.consecutivePasses` (`getConsecutivePasses()`). Counts passes in a row by either player, and resets on any move or exchange. Phase 3 uses it.
 
 ## Phase 3: End of game
 
 - [ ] **End conditions** (checked after every turn):
-  - the bag is empty and a player has used all their tiles; or
-  - six scoreless turns in a row.
-- [ ] **Final scoring:**
-  - Each player subtracts the value of the tiles left in their hand.
-  - A player who went out adds the other player's remaining tile values.
+  - the bag is empty and each player has had one more turn since it emptied (like NYT Crossplay); or
+  - three passes in a row, by either player.
+- **No final scoring step:** as in Crossplay, tiles left in a hand don't change either score.
 - [x] **Reach each player's `User`:** `Player` keeps only the username, so the end of the game can't get to a `GameRecord` yet. Either link `Player` to its `User` (`@ManyToOne`) or look the user up by name through `UserRepository`.
 - [ ] **Result:** the higher score wins, and equal scores are a draw. Update each `User`'s `GameRecord` (`addWin` / `addLoss` / `addDraw`).
 - [ ] **Resign / forfeit:** a player can give up on any turn. The game ends right away as an automatic loss for them and a win for the opponent, whatever the scores (`addLoss` / `addWin`).
@@ -134,7 +132,7 @@ When they're decided, effects that pause the turn for a player's choice (which w
 
 ## Ongoing
 
-- [ ] **A real word list** in `src/main/resources/mechanics/dictionary/wordList.txt`. Until then, `Dictionary` uses 25 test words.
+- [x] **A real word list** in `src/main/resources/mechanics/dictionary/wordList.txt`: ENABLE (`enable1.txt`, public domain) minus slurs, loaded at startup. `extraWords.txt` adds the 11 two-letter words ENABLE is missing, and their plurals. The goal is to match NYT Crossplay, whose list is based on the NASPA Word List 2023 (needs a NASPA license). `Dictionary` falls back to 25 test words, with a logged warning, if the file is missing or empty.
 - [ ] **The remaining `TODO` tests** in `TurnProcessorImplTest`: letter bonus before word bonus, multiple word bonuses and bingo. They need words longer than 4 letters.
 - [ ] **Tests for each phase:** `Game` turn flow, the end of the game, and `GameService` / `GameController` (e.g. `@WebMvcTest`).
 
