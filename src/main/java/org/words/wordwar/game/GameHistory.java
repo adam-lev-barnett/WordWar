@@ -6,6 +6,7 @@ import org.words.wordwar.board.GameBoard;
 import org.words.wordwar.player.Player;
 import org.words.wordwar.tiles.LetterTile;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -34,6 +35,11 @@ public class GameHistory {
     // user was deleted can be behind on points. Null for a draw
     private String winnerUsername;
 
+    @Enumerated(EnumType.STRING)
+    private GameEndReason endReason;
+
+    private Instant finishedAt;
+
     // The final board's letters, one string of GameBoard.SIZE characters per row, top to bottom.
     // A played blank shows the letter it stood for
     @ElementCollection
@@ -44,8 +50,9 @@ public class GameHistory {
     // For JPA
     protected GameHistory() {}
 
-    /** The record of a game that has just ended. winner is null for a draw. */
-    public static GameHistory of(Game game, Player winner) {
+    /** The record of a game that has just ended. */
+    public static GameHistory of(Game game) {
+        Player winner = game.getWinner();
         GameHistory history = new GameHistory();
         history.gameId = game.getId();
         history.player1Username = game.getP1().getName();
@@ -53,6 +60,8 @@ public class GameHistory {
         history.player1Score = game.getP1Score();
         history.player2Score = game.getP2Score();
         history.winnerUsername = winner == null ? null : winner.getName();
+        history.endReason = game.getEndReason();
+        history.finishedAt = Instant.now();
         history.board = buildBoardRows(game.getBoard());
         return history;
     }
@@ -97,6 +106,14 @@ public class GameHistory {
 
     public String getWinnerUsername() {
         return winnerUsername;
+    }
+
+    public GameEndReason getEndReason() {
+        return endReason;
+    }
+
+    public Instant getFinishedAt() {
+        return finishedAt;
     }
 
     public List<String> getBoard() {

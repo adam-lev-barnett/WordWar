@@ -1,5 +1,6 @@
 package org.words.wordwar.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
@@ -20,15 +21,18 @@ import org.words.wordwar.security.StompAuthInterceptor;
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final StompAuthInterceptor stompAuthInterceptor;
+    private final String[] allowedOrigins;
 
-    public WebSocketConfig(StompAuthInterceptor stompAuthInterceptor) {
+    public WebSocketConfig(StompAuthInterceptor stompAuthInterceptor,
+                           @Value("${wordwar.allowed-origins:}") String[] allowedOrigins) {
+        this.allowedOrigins = allowedOrigins;
         this.stompAuthInterceptor = stompAuthInterceptor;
     }
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        // TODO: set allowed origins once the front end is served from its own origin
-        registry.addEndpoint("/ws");
+        // The same origins as the REST API (SecurityConfig)
+        registry.addEndpoint("/ws").setAllowedOrigins(allowedOrigins);
     }
 
     @Override

@@ -1,49 +1,33 @@
 package org.words.wordwar.controller;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.HttpStatus;
-import org.springframework.ui.Model;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.ErrorResponse;
-import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.servlet.NoHandlerFoundException;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@ControllerAdvice
+import java.util.Map;
+
+/**
+ * Catches whatever ApiExceptionHandler doesn't: unknown paths, wrong HTTP methods and bugs.
+ * Answers with the same JSON {"error": reason} as every other API error.
+ */
+@RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    public GlobalExceptionHandler() {
-    }
-
-    @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
-    public String handleNotFound(Exception ex, HttpServletRequest request,
-                                 HttpServletResponse response, Model model) {
-        return render(ex, request, response, model, HttpStatus.NOT_FOUND);
-    }
+    private static final Logger LOGGER = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(Exception.class)
-    public String handleAnyException(Exception ex, HttpServletRequest request,
-                                     HttpServletResponse response, Model model) {
-        return render(ex, request, response, model, resolveStatus(ex));
-    }
-
-    private String render(Exception ex, HttpServletRequest request,
-                          HttpServletResponse response, Model model, HttpStatus status) {
-        response.setStatus(status.value());
-
-        model.addAttribute("status", status.value());
-        model.addAttribute("error", status.getReasonPhrase());
-        model.addAttribute("path", request.getRequestURI());
-        model.addAttribute("query", request.getQueryString());
-        model.addAttribute("method", request.getMethod());
-        model.addAttribute("userAgent", request.getHeader("User-Agent"));
-        model.addAttribute("exceptionType", ex.getClass().getSimpleName());
-        model.addAttribute("exceptionMessage", ex.getMessage());
-
-        return "error";
+    public ResponseEntity<Map<String, String>> handleAnyException(Exception ex) {
+        HttpStatus status = resolveStatus(ex);
+        // The exception's own message could expose internals, so it's only logged
+        if (status.is5xxServerError()) LOGGER.error("Unexpected error", ex);
+        String error = status.is5xxServerError() ? "Something went wrong" : status.getReasonPhrase();
+        return ResponseEntity.status(status).body(Map.of("error", error));
     }
 
     private HttpStatus resolveStatus(Exception ex) {

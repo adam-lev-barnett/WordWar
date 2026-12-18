@@ -2,6 +2,7 @@ package org.words.wordwar.controller;
 
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.words.wordwar.exceptions.BadTurnException;
 import org.words.wordwar.exceptions.InvalidMoveException;
 import org.springframework.http.HttpStatus;
@@ -18,7 +19,7 @@ import java.util.Map;
 
 /**
  * Turns game exceptions into HTTP responses with the reason, so the UI can show it.
- * Runs before GlobalExceptionHandler, whose catch-all would otherwise turn these into 500s.
+ * Runs before GlobalExceptionHandler, whose catch-all would otherwise turn these into 500s without a reason.
  */
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -42,6 +43,13 @@ public class ApiExceptionHandler {
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public Map<String, String> handleGameNotFound(GameNotFoundException e) {
         return Map.of("error", e.getMessage());
+    }
+
+    /** Two requests changed the same game at once (Game.version). The first one counted and this one didn't. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public Map<String, String> handleSimultaneousChange(OptimisticLockingFailureException e) {
+        return Map.of("error", "The game changed at the same time. Reload it and try again");
     }
 
     /** Thrown by the services with their own status: an unknown user, a missing player name, a taken username. */

@@ -7,16 +7,18 @@ import org.words.wordwar.dto.CreateGameRequest;
 import org.words.wordwar.dto.ExchangeRequest;
 import org.words.wordwar.dto.GameHistoryResponse;
 import org.words.wordwar.dto.GameStateResponse;
+import org.words.wordwar.dto.GameSummaryResponse;
 import org.words.wordwar.dto.HandResponse;
 import org.words.wordwar.dto.MoveRequest;
 
 import java.security.Principal;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * REST endpoints for playing a game. After a successful move, GameService also pushes the new state
- * over WebSocket to /topic/games/{gameId}.
+ * REST endpoints for playing a game. After every change, the new state is also pushed
+ * over WebSocket to /topic/games/{gameId} (GameBroadcaster).
  * The player is the logged-in user: the token's subject (SecurityConfig).
  */
 @RestController
@@ -34,6 +36,18 @@ public class GameController {
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, UUID> createGame(@RequestBody CreateGameRequest request, Principal creator) {
         return Map.of("gameId", gameService.createGame(creator.getName(), request));
+    }
+
+    /** The player's games in progress, including ones an opponent started. */
+    @GetMapping
+    public List<GameSummaryResponse> getActiveGames(Principal player) {
+        return gameService.getActiveGames(player.getName());
+    }
+
+    /** The player's finished games, most recent first. */
+    @GetMapping("/history")
+    public List<GameHistoryResponse> getFinishedGames(Principal player) {
+        return gameService.getFinishedGames(player.getName());
     }
 
     /** A game in progress. Only its two players can see it. */
@@ -64,6 +78,12 @@ public class GameController {
     @PostMapping("/{gameId}/pass")
     public GameStateResponse pass(@PathVariable UUID gameId, Principal player) {
         return gameService.pass(gameId, player.getName());
+    }
+
+    /** Gives up the game, on either player's turn. The opponent wins. */
+    @PostMapping("/{gameId}/resign")
+    public GameStateResponse resign(@PathVariable UUID gameId, Principal player) {
+        return gameService.resign(gameId, player.getName());
     }
 
     @PostMapping("/{gameId}/exchange")

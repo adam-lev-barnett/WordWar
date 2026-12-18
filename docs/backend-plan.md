@@ -8,12 +8,9 @@ What's left to build on the back end, in the order it can be built. Each phase l
 
 ## Where things stand
 
-| Done | Not done |
-|---|---|
-| Move placement, word walking, dictionary check, scoring (`GameBoard.placeMove`, `TurnProcessorImpl.processTurn`) | `Game` doesn't call the turn processor yet |
-| First-move and connection rules, rollback | No turn order, hand updates, exchange, pass, blanks or end of game |
-| Spring scaffold: `GameController`, `GameService`, `WebSocketConfig`, `ApiExceptionHandler`, DTOs (all `TODO` bodies) | `createGame`, `submitMove` and the state response aren't filled in |
-| All packages under `org.words.wordwar`. JPA entities `Game`, `Player`, `LetterBag`, `User`; `GameRepository` and `UserRepository`; `GameService` loads games through the repository (H2 in-memory) | Nothing is saved yet, because `createGame` is still a `TODO` |
+A full game can be played through the API, from sign-up to a recorded result. `GameApiTest` plays it over real HTTP and WebSocket.
+
+Not done: three special effects (Phase 8, waiting for rules), real login (Phase 5), a database that survives restarts (Phase 6), and invites and matchmaking (Phase 7).
 
 ## Decisions made
 
@@ -44,16 +41,16 @@ These block a playable game.
 
 - [x] **`Game` knows its rules:** it stores a `RuleSet` (`mechanics.RuleSet`), and `ruleSet.getProcessor()` gives the `TurnProcessor` (`TurnProcessorImpl` for standard rules), including after a game is loaded.
 - [x] Track whose turn it is. Player 1 starts. Stored as `Game.isP1sTurn`, so it survives saving and loading.
-- [ ] **Deal the opening hands:** 7 tiles each when the game is created.
-- [ ] **`GameService` builds the `Submission`:** each placement's `handIndex` must point to a tile in this player's hand, and no index may be used twice; otherwise the request is rejected. The `Submission` uses the **server's** `LetterTile`s at `BoardPosition(row, col)`.
-- [ ] **`Game.submitMove(player, submission)`:**
+- [x] **Deal the opening hands:** 7 tiles each when the game is created.
+- [x] **`GameService` builds the `Submission`:** each placement's `handIndex` must point to a tile in this player's hand, and no index may be used twice; otherwise the request is rejected. The `Submission` uses the **server's** `LetterTile`s at `BoardPosition(row, col)`.
+- [x] **`Game.submitMove(player, submission)`:**
   1. Reject the move if it isn't this player's turn.
   2. **Hand check:** every tile in the submission must be in this player's hand. `LetterTile` doesn't override `equals`, so this checks for the same tile objects. It covers every caller, not just requests through `GameService`.
   3. `ruleSet.getProcessor().processTurn(board, submission)`; a valid move's tiles stay on the board. On any failure, `Game` undoes the move (`board.undoMove(submission)`), turns blanks back into `TileFactory.BLANK` (`TileFactory.revertBlank`) and rethrows, so the `InvalidMoveException` still reaches the API. *(Done.)*
   4. Add `TurnResult.points` to that player's score in `Game` (`addP1Points` / `addP2Points`).
   5. Remove the played tiles from the hand, then draw back up to 7. `drawTiles` returns `false` when the bag is empty: that's normal near the end of the game, not an error, and it feeds the end-of-game check (Phase 3).
   6. Switch to the other player. (`PLAY_TWO`, Phase 8, will need a turn with two submissions before drawing and switching, so don't assume exactly one submission per turn.)
-- [ ] Return what the API layer needs (the `TurnResult`, plus whether the game ended).
+- [x] Return what the API layer needs (the `TurnResult`, plus whether the game ended).
 
 ## Phase 2: The other turn actions
 
@@ -69,32 +66,32 @@ These block a playable game.
 
 ## Phase 3: End of game
 
-- [ ] **End conditions** (checked after every turn):
+- [x] **End conditions** (checked after every turn):
   - the bag is empty and each player has had one more turn since it emptied (like NYT Crossplay); or
   - three passes in a row, by either player.
 - **No final scoring step:** as in Crossplay, tiles left in a hand don't change either score.
 - [x] **Reach each player's `User`:** `Player` keeps only the username, so the end of the game can't get to a `GameRecord` yet. Either link `Player` to its `User` (`@ManyToOne`) or look the user up by name through `UserRepository`.
-- [ ] **Result:** the higher score wins, and equal scores are a draw. Update each `User`'s `GameRecord` (`addWin` / `addLoss` / `addDraw`).
-- [ ] **Resign / forfeit:** a player can give up on any turn. The game ends right away as an automatic loss for them and a win for the opponent, whatever the scores (`addLoss` / `addWin`).
-- [ ] **Game status** (in progress / finished, the winner). Reject actions on a finished game.
+- [x] **Result:** the higher score wins, and equal scores are a draw. Update each `User`'s `GameRecord` (`addWin` / `addLoss` / `addDraw`).
+- [x] **Resign / forfeit:** a player can give up on any turn. The game ends right away as an automatic loss for them and a win for the opponent, whatever the scores (`addLoss` / `addWin`).
+- [x] **Game status** (in progress / finished, the winner). Reject actions on a finished game.
 - [x] **Deleting a user:** their `Player`s are deleted with them (`User.players` cascades), and each of their unfinished games ends with the opponent winning (`addWin`). Each game is saved as a `GameHistory` and then deleted, so nothing points at the deleted players.
-- [ ] **Game history:** a game that ends normally or by resign goes through the same `GameService.endGame`: `GameRecord`s, then a `GameHistory`, then the live game is deleted. Draws need `endGame` to take no winner.
+- [x] **Game history:** a game that ends normally or by resign goes through the same `GameService.endGame`: `GameRecord`s, then a `GameHistory`, then the live game is deleted. Draws need `endGame` to take no winner.
 
 ## Phase 4: The API (fill in the scaffold)
 
 - [x] **`POST /api/games`**:
   - The creator is the logged-in user, and the request body names only the opponent. Change `CreateGameRequest` from `player1`/`player2` to just `opponent`.
   - Creates the `Game`, deals the hands and returns the `gameId`.
-- [ ] **`GameStateResponse`:** board tiles and effects, both names and scores, whose turn it is, the number of tiles left in the bag, and the game status. **No hands**, because this goes to both players.
-- [ ] **`GET /api/games/{gameId}/hand`**: the requesting player's own hand (the only way to see it).
-- [ ] **`POST /api/games/{gameId}/moves`**: calls `Game.submitMove`, then `broadcast`s the new state.
-- [ ] **`POST /api/games/{gameId}/exchange`**, **`/pass`** and **`/resign`**, each followed by a broadcast.
-- [ ] **One change at a time per game:** two requests for the same game can arrive at once, and each loads its own copy of the game from the database, so locking an object in memory won't help. Add a `@Version` field to `Game`: the second of two simultaneous saves then fails instead of overwriting the first, and can be answered with a 409.
-- [ ] **Errors:**
-  - Acting out of turn → 409.
+- [x] **`GameStateResponse`:** board tiles and effects, both names and scores, whose turn it is, the number of tiles left in the bag, and the game status. **No hands**, because this goes to both players.
+- [x] **`GET /api/games/{gameId}/hand`**: the requesting player's own hand (the only way to see it).
+- [x] **`POST /api/games/{gameId}/moves`**: calls `Game.submitMove`, then `broadcast`s the new state.
+- [x] **`POST /api/games/{gameId}/exchange`**, **`/pass`** and **`/resign`**, each followed by a broadcast.
+- [x] **One change at a time per game:** two requests for the same game can arrive at once, and each loads its own copy of the game from the database, so locking an object in memory won't help. Add a `@Version` field to `Game`: the second of two simultaneous saves then fails instead of overwriting the first, and can be answered with a 409.
+- [x] **Errors:**
+  - Acting out of turn → 403 for now (`BadTurnException`).
   - An unknown player for this game → 403.
   - An invalid move → 400 (already in place).
-- [ ] **WebSocket allowed origins**, once the front end has its own origin.
+- [x] **WebSocket allowed origins**, once the front end has its own origin.
 
 ## Phase 5: Real login (Spring Security)
 
@@ -110,7 +107,7 @@ These block a playable game.
 - [x] **Map the game as JPA entities:** `Game`, `Player` (with its hand), `GameBoard` (only its placed tiles; the layout is rebuilt in code), the `LetterBag`, and the tiles. Everything is under `org.words.wordwar`, so JPA finds them without extra configuration.
 - [x] Replace `GameService`'s in-memory map with a Spring Data repository (`GameRepository`).
 - [ ] **H2 in-memory loses everything on restart.** For games to survive a restart, switch to a file-based H2 database or a real database (e.g. PostgreSQL).
-- [ ] Link games to users (`User.activeGames`), so a player can list their games.
+- [x] A player can list their games: `GET /api/games` (active) and `/api/games/history` (finished). These use queries; `User.activeGames` is unused.
 
 ## Phase 7: More ways to join a game
 
@@ -133,6 +130,6 @@ When they're decided, effects that pause the turn for a player's choice (which w
 ## Ongoing
 
 - [x] **A real word list** in `src/main/resources/mechanics/dictionary/wordList.txt`: ENABLE (`enable1.txt`, public domain) minus slurs, loaded at startup. `extraWords.txt` adds the 11 two-letter words ENABLE is missing, and their plurals. The goal is to match NYT Crossplay, whose list is based on the NASPA Word List 2023 (needs a NASPA license). `Dictionary` falls back to 25 test words, with a logged warning, if the file is missing or empty.
-- [ ] **The remaining `TODO` tests** in `TurnProcessorImplTest`: letter bonus before word bonus, multiple word bonuses and bingo. They need words longer than 4 letters.
-- [ ] **Tests for each phase:** `Game` turn flow, the end of the game, and `GameService` / `GameController` (e.g. `@WebMvcTest`).
+- [x] **The remaining `TODO` tests** in `TurnProcessorImplTest`: letter bonus before word bonus, multiple word bonuses and bingo. They need words longer than 4 letters.
+- [x] **Tests for each phase:** `GameTest` covers the turn flow and end of the game; `GameApiTest` covers the API, login, database and WebSocket.
 

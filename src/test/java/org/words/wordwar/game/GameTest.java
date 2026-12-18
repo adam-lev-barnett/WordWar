@@ -3,9 +3,11 @@ package org.words.wordwar.game;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.words.wordwar.board.BoardPosition;
+import org.words.wordwar.board.BoardSquareEffect;
 import org.words.wordwar.exceptions.InvalidMoveException;
 import org.words.wordwar.mechanics.turn.Submission;
 import org.words.wordwar.mechanics.turn.TilePlacement;
+import org.words.wordwar.mechanics.turn.TurnType;
 import org.words.wordwar.player.Player;
 import org.words.wordwar.tiles.LetterBag;
 import org.words.wordwar.tiles.LetterTile;
@@ -18,7 +20,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Turn actions in Game: pass, exchange, the consecutive-pass counter, and blanks in a move.
+ * Turn actions in Game: pass, exchange, the end of the game, the last turn, the consecutive-pass counter,
+ * and blanks in a move.
  */
 public class GameTest {
 
@@ -175,6 +178,166 @@ public class GameTest {
 
         assertEquals(handBefore, p1.getHand());
         assertSame(p1, game.getCurrentPlayer());
+    }
+
+    // ---------- End of game ----------
+
+    @Test
+    void end_threePassesInARow_endsGame() {
+        game.addP2Points(5);
+
+        game.pass(p1);
+        game.pass(p2);
+        assertFalse(game.isOver());
+        game.pass(p1);
+
+        assertTrue(game.isOver());
+        assertEquals(GameEndReason.THREE_PASSES, game.getEndReason());
+        assertSame(p2, game.getWinner());
+    }
+
+    @Test
+    void end_exchangeBetweenPasses_doesNotEndGame() {
+        game.pass(p1);
+        game.pass(p2);
+        game.exchangeTiles(p1, List.of(p1.getHand().getFirst()));
+        game.pass(p2);
+
+        assertFalse(game.isOver());
+    }
+
+    @Test
+    void end_equalScores_isADraw() {
+        game.pass(p1);
+        game.pass(p2);
+        game.pass(p1);
+
+        assertTrue(game.isOver());
+        assertNull(game.getWinner());
+    }
+
+    @Test
+    void end_bagEmptied_eachPlayerGetsOneMoreTurn() {
+        // p1 plays CAT and draws the last 3 tiles
+        playCatAndEmptyBag();
+        assertEquals(Game.FINAL_TURNS, game.getFinalTurnsLeft());
+        assertFalse(game.isOver());
+
+        // The opponent of the player who emptied the bag goes first
+        assertSame(p2, game.getCurrentPlayer());
+        game.pass(p2);
+        assertFalse(game.isOver());
+
+        assertSame(p1, game.getCurrentPlayer());
+        game.pass(p1);
+        assertTrue(game.isOver());
+        assertEquals(GameEndReason.BAG_EMPTY, game.getEndReason());
+        assertSame(p1, game.getWinner());
+    }
+
+    @Test
+    void end_usingUpTilesWithBagEmpty_doesNotEndGameEarly() {
+        playCatAndEmptyBag();
+        LetterTile s = tile('S');
+        giveHand(p2, s);
+
+        // CATS uses p2's only tile. p1 still gets a last turn
+        game.submitMove(p2, submission(at(s, 7, 9)));
+
+        assertTrue(p2.getHand().isEmpty());
+        assertFalse(game.isOver());
+        game.pass(p1);
+        assertTrue(game.isOver());
+    }
+
+    @Test
+    void end_leftoverTilesDoNotChangeScores() {
+        playCatAndEmptyBag();
+        int p1Score = game.getP1Score();
+        giveHand(p1, tile('Q'), tile('Z'));
+
+        game.pass(p2);
+        game.pass(p1);
+
+        assertTrue(game.isOver());
+        assertEquals(p1Score, game.getP1Score());
+        assertEquals(0, game.getP2Score());
+    }
+
+    @Test
+    void end_rejectedMoveDoesNotUseUpAFinalTurn() {
+        playCatAndEmptyBag();
+        LetterTile x = tile('X');
+        giveHand(p2, x);
+
+        // CATX isn't a word
+        assertThrows(InvalidMoveException.class, () -> game.submitMove(p2, submission(at(x, 7, 9))));
+
+        assertEquals(Game.FINAL_TURNS, game.getFinalTurnsLeft());
+        assertSame(p2, game.getCurrentPlayer());
+    }
+
+    @Test
+    void resign_onOpponentsTurn_opponentWinsWhateverTheScores() {
+        game.addP2Points(100);
+
+        game.resign(p2);
+
+        assertEquals(GameEndReason.RESIGNED, game.getEndReason());
+        assertSame(p1, game.getWinner());
+    }
+
+    @Test
+    void finishedGame_rejectsEveryAction() {
+        game.resign(p1);
+        LetterTile a = tile('A'), t = tile('T');
+        giveHand(p1, a, t);
+
+        assertThrows(InvalidMoveException.class, () -> game.pass(p1));
+        assertThrows(InvalidMoveException.class, () -> game.exchangeTiles(p1, List.of(a)));
+        assertThrows(InvalidMoveException.class, () -> game.submitMove(p1, submission(at(a, 7, 7), at(t, 7, 8))));
+        assertThrows(InvalidMoveException.class, () -> game.resign(p2));
+        assertSame(p2, game.getWinner());
+        assertTrue(game.getBoard().isEmpty());
+    }
+
+    /** p1 plays CAT through the center, then draws the last 3 tiles in the bag. */
+    private void playCatAndEmptyBag() {
+        drainBagTo(3);
+        LetterTile c = tile('C'), a = tile('A'), t = tile('T');
+        giveHand(p1, c, a, t, tile('E'), tile('E'), tile('E'), tile('E'));
+        game.submitMove(p1, submission(at(c, 7, 6), at(a, 7, 7), at(t, 7, 8)));
+        assertTrue(game.getLetterBag().isEmpty());
+    }
+
+    // ---------- Last turn ----------
+
+    @Test
+    void lastTurn_describesTheMove() {
+        assertNull(game.getLastTurn());
+        LetterTile c = tile('C'), a = tile('A'), t = tile('T');
+        giveHand(p1, c, a, t);
+
+        game.submitMove(p1, submission(at(c, 7, 6), at(a, 7, 7), at(t, 7, 8)));
+
+        assertEquals("alice", game.getLastTurn().getPlayerName());
+        assertEquals(TurnType.MOVE, game.getLastTurn().getType());
+        assertEquals(List.of("CAT"), game.getLastTurn().getWords());
+        assertEquals(10, game.getLastTurn().getPoints()); // (C3 + A1 + T1) x 2
+        assertEquals(List.of(), game.getLastTurn().getEffects());
+    }
+
+    @Test
+    void lastTurn_listsFiredEffects() {
+        // Across row 3 from an A at (3,4): CAT covers HALVE_LETTERS at (3,3)
+        LetterTile c = tile('C'), t = tile('T');
+        giveHand(p1, c, t);
+        game.getBoard().placeMove(submission(at(tile('A'), 3, 4)));
+
+        game.submitMove(p1, submission(at(c, 3, 3), at(t, 3, 5)));
+
+        assertEquals(List.of(BoardSquareEffect.HALVE_LETTERS), game.getLastTurn().getEffects());
+        assertEquals(4, p2.getHand().size());
     }
 
     // ---------- Consecutive-pass counter ----------

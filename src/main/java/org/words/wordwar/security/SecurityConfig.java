@@ -15,11 +15,15 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.List;
 
 /**
  * Login with WordWar's own JWTs. A user logs in (POST /api/auth/login) and gets a token; every other
@@ -39,6 +43,8 @@ public class SecurityConfig {
         http
                 // Tokens travel in the Authorization header, never in cookies, so there's nothing for CSRF to exploit
                 .csrf(csrf -> csrf.disable())
+                // Uses corsConfigurationSource below
+                .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
                         // Signing up and logging in happen before there's a token
@@ -53,6 +59,21 @@ public class SecurityConfig {
                         .authenticationEntryPoint(entryPoint))
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(entryPoint));
         return http.build();
+    }
+
+    /**
+     * Lets a browser front end served from another origin call the API (wordwar.allowed-origins).
+     * Only browsers check this: the iOS and Android apps don't need it.
+     */
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource(@Value("${wordwar.allowed-origins:}") List<String> allowedOrigins) {
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOrigins(allowedOrigins);
+        cors.setAllowedMethods(List.of("GET", "POST", "DELETE"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", cors);
+        return source;
     }
 
     /**
