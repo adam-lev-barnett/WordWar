@@ -15,6 +15,8 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Usernames are how players are found, so two users can't share one even if they sign up at the same moment
+    @Column(nullable = false, unique = true)
     private String username;
     private String password;
 

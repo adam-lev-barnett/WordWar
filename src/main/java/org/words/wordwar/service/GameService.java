@@ -3,8 +3,8 @@ package org.words.wordwar.service;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -27,6 +27,7 @@ import org.words.wordwar.dto.CreateGameRequest;
 import org.words.wordwar.dto.ExchangeRequest;
 import org.words.wordwar.dto.GameHistoryResponse;
 import org.words.wordwar.dto.GameStateResponse;
+import org.words.wordwar.dto.GameSummaryResponse;
 import org.words.wordwar.dto.HandResponse;
 import org.words.wordwar.dto.MoveRequest;
 
@@ -45,15 +46,15 @@ import java.util.UUID;
 public class GameService {
 
     private final GameRepository gameRepository;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final ApplicationEventPublisher eventPublisher;
     private final UserRepository userRepository;
     private final GameHistoryRepository gameHistoryRepository;
     private static final Logger LOGGER = LoggerFactory.getLogger(GameService.class);
 
-    public GameService(GameRepository gameRepository, SimpMessagingTemplate messagingTemplate,
+    public GameService(GameRepository gameRepository, ApplicationEventPublisher eventPublisher,
                        UserRepository userRepository, GameHistoryRepository gameHistoryRepository) {
         this.gameRepository = gameRepository;
-        this.messagingTemplate = messagingTemplate;
+        this.eventPublisher = eventPublisher;
         this.userRepository = userRepository;
         this.gameHistoryRepository = gameHistoryRepository;
     }
@@ -78,6 +79,22 @@ public class GameService {
         return userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Could not find user with username " + username));
+    }
+
+    /** The player's games in progress, including ones an opponent started. */
+    @Transactional(readOnly = true)
+    public List<GameSummaryResponse> getActiveGames(String playerName) {
+        return gameRepository.findAllByUser(findUser(playerName)).stream()
+                .map(game -> GameSummaryResponse.buildResponse(game, playerName))
+                .toList();
+    }
+
+    /** The player's finished games, most recent first. */
+    @Transactional(readOnly = true)
+    public List<GameHistoryResponse> getFinishedGames(String playerName) {
+        return gameHistoryRepository.findAllByUsername(playerName).stream()
+                .map(GameHistoryResponse::buildResponse)
+                .toList();
     }
 
     /** A game in progress, for its two players only. */
@@ -112,9 +129,7 @@ public class GameService {
         Submission submission = buildSubmission(move, currentPlayer);
         game.submitMove(currentPlayer, submission);
 
-        GameStateResponse response = GameStateResponse.buildResponse(getGame(gameId));
-        broadcast(gameId, response);
-        return response;
+        return completeAction(game);
     }
 
     public GameStateResponse pass(UUID gameId, String playerName) {
@@ -123,9 +138,15 @@ public class GameService {
 
         game.pass(currentPlayer);
 
-        GameStateResponse response = GameStateResponse.buildResponse(game);
-        broadcast(gameId, response);
-        return response;
+        return completeAction(game);
+    }
+
+    /** The player gives up, on either player's turn, and the opponent wins. */
+    public GameStateResponse resign(UUID gameId, String playerName) {
+        Game game = getGame(gameId);
+        game.resign(getPlayer(game, playerName));
+
+        return completeAction(game);
     }
 
     public GameStateResponse exchangeTiles(UUID gameId, String playerName, ExchangeRequest request) {
@@ -137,17 +158,15 @@ public class GameService {
         List<LetterTile> hand = currentPlayer.getHand();
         List<Integer> handIndexes = request.handIndexes() == null ? List.of() : request.handIndexes();
         List<LetterTile> tiles = new ArrayList<>();
-        for (int handIndex : handIndexes) {
-            if (handIndex < 0 || handIndex >= hand.size()) {
+        for (Integer handIndex : handIndexes) {
+            if (handIndex == null || handIndex < 0 || handIndex >= hand.size()) {
                 throw new InvalidMoveException("No tile at hand position " + handIndex);
             }
             tiles.add(hand.get(handIndex));
         }
         game.exchangeTiles(currentPlayer, tiles);
 
-        GameStateResponse response = GameStateResponse.buildResponse(game);
-        broadcast(gameId, response);
-        return response;
+        return completeAction(game);
     }
 
     /**
@@ -157,18 +176,37 @@ public class GameService {
     public void forfeitAllGames(User user) {
         for (Game game : gameRepository.findAllByUser(user)) {
             Player leavingPlayer = game.getP1().getUser().getId().equals(user.getId()) ? game.getP1() : game.getP2();
-            endGame(game, game.getOpponent(leavingPlayer));
+            game.forfeit(leavingPlayer);
+            completeAction(game);
         }
     }
 
     /**
-     * Ends a game: the result goes into both users' GameRecords, the game is saved as a GameHistory,
+     * After anything that changes a game: saves the result if that ended it, and sends the new state to both
+     * players once everything is saved (GameBroadcaster).
+     */
+    private GameStateResponse completeAction(Game game) {
+        // Built first: a finished game is about to be deleted
+        GameStateResponse state = GameStateResponse.buildResponse(game);
+        if (game.isOver()) saveResult(game);
+        eventPublisher.publishEvent(new GameBroadcaster.GameChanged(state));
+        return state;
+    }
+
+    /**
+     * A game that has ended: the result goes into both users' GameRecords, the game is saved as a GameHistory,
      * then the live game is deleted along with its players.
      */
-    private void endGame(Game game, Player winner) {
-        winner.getUser().getRecord().addWin();
-        game.getOpponent(winner).getUser().getRecord().addLoss();
-        gameHistoryRepository.save(GameHistory.of(game, winner));
+    private void saveResult(Game game) {
+        Player winner = game.getWinner();
+        if (winner == null) {
+            game.getP1().getUser().getRecord().addDraw();
+            game.getP2().getUser().getRecord().addDraw();
+        } else {
+            winner.getUser().getRecord().addWin();
+            game.getOpponent(winner).getUser().getRecord().addLoss();
+        }
+        gameHistoryRepository.save(GameHistory.of(game));
         gameRepository.delete(game);
     }
 
@@ -203,6 +241,8 @@ public class GameService {
         List<TilePlacement> tilesToPlace = new ArrayList<>();
         List<LetterTile> hand = currentPlayer.getHand();
         Set<Integer> usedHandIndexes = new HashSet<>();
+
+        if (move.placements() == null || move.placements().contains(null)) throw new InvalidMoveException("No tiles placed");
 
         for (MoveRequest.Placement placement : move.placements()) {
             int handIndex = placement.handIndex();
@@ -244,10 +284,5 @@ public class GameService {
 
     private Game getGame(UUID gameId) {
         return gameRepository.findById(gameId).orElseThrow(() -> new GameNotFoundException(gameId));
-    }
-
-    /** Pushes the game state to everyone subscribed to /topic/games/{gameId}. */
-    private void broadcast(UUID gameId, GameStateResponse state) {
-        messagingTemplate.convertAndSend("/topic/games/" + gameId, state);
     }
 }

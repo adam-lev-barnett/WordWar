@@ -234,14 +234,23 @@ public class TurnProcessorImplTest {
 
     @Test
     void score_letterBonusAppliedBeforeWordBonus() {
-        // TODO: needs a letter bonus and a word bonus in the same word. On this board they're always at least
-        //  5 squares apart in a line, and the fallback test words are at most 4 letters. Needs a longer word.
+        // TRAIN across row 2 around an existing R: T is on the double word at (2,2), N on the double letter at (2,6)
+        setUpBoard(at('R', 2, 3));
+
+        TurnResult result = play(at('T', 2, 2), at('A', 2, 4), at('I', 2, 5), at('N', 2, 6));
+
+        assertEquals(12, result.points()); // (T1 + R1 + A1 + I1 + N1x2) x 2
     }
 
     @Test
     void score_multipleWordBonusesMultiply() {
-        // TODO: needs two word bonuses in the same word. On this board they're at least 7 squares apart
-        //  in a line, and the fallback test words are at most 4 letters. Needs a longer word.
+        // TRAINED across row 4 around an existing I: T and D are on the double words at (4,4) and (4,10)
+        setUpBoard(at('I', 4, 7));
+
+        TurnResult result = play(at('T', 4, 4), at('R', 4, 5), at('A', 4, 6),
+                at('N', 4, 8), at('E', 4, 9), at('D', 4, 10));
+
+        assertEquals(32, result.points()); // (6 x 1 point + D2) x 2 x 2
     }
 
     @Test
@@ -283,7 +292,10 @@ public class TurnProcessorImplTest {
 
     @Test
     void score_bingo_addsFiftyOncePerMove() {
-        // TODO: a bingo uses all 7 tiles in one line, so it needs a word of at least 7 letters.
-        //  The fallback test words are at most 4 letters. Needs a longer word.
+        // All 7 tiles in one move, ending on the center double word
+        TurnResult result = play(at('T', 7, 1), at('R', 7, 2), at('A', 7, 3), at('I', 7, 4),
+                at('N', 7, 5), at('E', 7, 6), at('D', 7, 7));
+
+        assertEquals(66, result.points()); // (6 x 1 point + D2) x 2 + 50. The bonus isn't doubled
     }
 }

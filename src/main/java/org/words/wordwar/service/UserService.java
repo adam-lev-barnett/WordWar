@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.words.wordwar.dto.UserResponse;
 import org.words.wordwar.repository.UserRepository;
 import org.words.wordwar.user.User;
 
@@ -46,11 +47,19 @@ public class UserService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only delete your own account");
         }
 
-        User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Could not find user with username " + username));
-
+        User user = findUser(username);
         gameService.forfeitAllGames(user);
         userRepository.delete(user);
+    }
+
+    @Transactional(readOnly = true)
+    public UserResponse getUser(String username) {
+        return UserResponse.buildResponse(findUser(username));
+    }
+
+    private User findUser(String username) {
+        return userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Could not find user with username " + username));
     }
 }
