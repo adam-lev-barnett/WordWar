@@ -18,8 +18,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Turn actions in Game: pass, exchange, the scoreless-turn counter, and blanks in a move.
- * While wordList.txt is empty, Dictionary uses its fallback test words (CAT, AT, ...).
+ * Turn actions in Game: pass, exchange, the consecutive-pass counter, and blanks in a move.
  */
 public class GameTest {
 
@@ -96,7 +95,7 @@ public class GameTest {
         assertThrows(InvalidMoveException.class, () -> game.pass(p2));
 
         assertSame(p1, game.getCurrentPlayer());
-        assertEquals(0, game.getScorelessTurns());
+        assertEquals(0, game.getConsecutivePasses());
     }
 
     @Test
@@ -178,24 +177,32 @@ public class GameTest {
         assertSame(p1, game.getCurrentPlayer());
     }
 
-    // ---------- Scoreless-turn counter ----------
+    // ---------- Consecutive-pass counter ----------
 
     @Test
-    void scorelessTurns_startsAtZero() {
-        assertEquals(0, game.getScorelessTurns());
+    void consecutivePasses_startsAtZero() {
+        assertEquals(0, game.getConsecutivePasses());
     }
 
     @Test
-    void scorelessTurns_countsPassesAndExchangesByBothPlayers() {
+    void consecutivePasses_countsPassesByBothPlayers() {
+        game.pass(p1);
+        game.pass(p2);
+        game.pass(p1);
+
+        assertEquals(3, game.getConsecutivePasses());
+    }
+
+    @Test
+    void consecutivePasses_exchangeResetsCounter() {
         game.pass(p1);
         game.exchangeTiles(p2, List.of(p2.getHand().getFirst()));
-        game.pass(p1);
 
-        assertEquals(3, game.getScorelessTurns());
+        assertEquals(0, game.getConsecutivePasses());
     }
 
     @Test
-    void scorelessTurns_scoringMoveResetsCounter() {
+    void consecutivePasses_scoringMoveResetsCounter() {
         game.pass(p1);
         game.pass(p2);
         LetterTile c = tile('C'), a = tile('A'), t = tile('T');
@@ -203,11 +210,13 @@ public class GameTest {
 
         game.submitMove(p1, submission(at(c, 7, 6), at(a, 7, 7), at(t, 7, 8)));
 
-        assertEquals(0, game.getScorelessTurns());
+        assertEquals(0, game.getConsecutivePasses());
     }
 
     @Test
-    void scorelessTurns_zeroPointMoveCounts() {
+    void consecutivePasses_zeroPointMoveResetsCounter() {
+        game.pass(p1);
+        game.pass(p2);
         // AT made of two blanks scores 0, even on the center double word
         LetterTile a = blankAs('A'), t = blankAs('T');
         giveHand(p1, a, t);
@@ -215,11 +224,13 @@ public class GameTest {
         game.submitMove(p1, submission(at(a, 7, 7), at(t, 7, 8)));
 
         assertEquals(0, game.getP1Score());
-        assertEquals(1, game.getScorelessTurns());
+        assertEquals(0, game.getConsecutivePasses());
     }
 
     @Test
-    void scorelessTurns_invalidMoveDoesNotCount() {
+    void consecutivePasses_invalidMoveLeavesCounterAlone() {
+        game.pass(p1);
+        game.pass(p2);
         // TAC isn't a word, so the move is rejected and the turn isn't used up
         LetterTile t = tile('T'), a = tile('A'), c = tile('C');
         giveHand(p1, t, a, c);
@@ -227,7 +238,7 @@ public class GameTest {
         assertThrows(InvalidMoveException.class,
                 () -> game.submitMove(p1, submission(at(t, 7, 6), at(a, 7, 7), at(c, 7, 8))));
 
-        assertEquals(0, game.getScorelessTurns());
+        assertEquals(2, game.getConsecutivePasses());
         assertSame(p1, game.getCurrentPlayer());
     }
 
@@ -250,8 +261,8 @@ public class GameTest {
 
     @Test
     void blank_invalidMove_goesBackToHandAsBlank() {
-        // TA isn't a word
-        LetterTile blank = blankAs('T'), a = tile('A');
+        // CA isn't a word
+        LetterTile blank = blankAs('C'), a = tile('A');
         giveHand(p1, blank, a);
 
         assertThrows(InvalidMoveException.class,
