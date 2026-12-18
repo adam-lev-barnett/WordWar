@@ -1,6 +1,9 @@
 package org.words.wordwar.game;
 
 import jakarta.persistence.*;
+import org.words.wordwar.board.BoardLayout;
+import org.words.wordwar.board.BoardPosition;
+import org.words.wordwar.board.BoardSquareEffect;
 import org.words.wordwar.board.GameBoard;
 import org.words.wordwar.exceptions.GameInitializationException;
 import org.words.wordwar.exceptions.InvalidMoveException;
@@ -58,7 +61,7 @@ public class Game {
 
     public Game(Player p1, Player p2) {
         setPlayers(p1, p2);
-        this.board = new GameBoard();
+        this.board = new GameBoard(BoardLayout.STANDARD);
         this.p1Score = 0;
         this.p2Score = 0;
         this.ruleSet = RuleSet.STANDARD;
@@ -124,6 +127,19 @@ public class Game {
             // The move counted: its tiles now belong to the board, not the hand
             player.removeTilesFromHand(submission);
 
+            //& Effects fire once the move is known to be valid, before its points are added
+            // HALVE_LETTERS fires once per move
+            if (coversEffect(submission, BoardSquareEffect.HALVE_LETTERS)) {
+                getOpponent(player).discardHalfHand();
+            }
+            // The move still scores: processTurn already counted its points. The NUKE square it covered can no longer be used
+            if (coversEffect(submission, BoardSquareEffect.NUKE)) {
+                board.removeAllTiles();
+                for (BoardPosition position : submission.getPositions()) {
+                    if (board.getEffect(position) == BoardSquareEffect.NUKE) board.useUpSquare(position);
+                }
+            }
+
             //& Process points
             if (isP1sTurn) addP1Points(result.points());
             else addP2Points(result.points());
@@ -146,9 +162,13 @@ public class Game {
         isP1sTurn = !isP1sTurn;
     }
 
-    /** The player skips their turn. Scores 0. */
+    /**
+     * The player skips their turn. Scores 0. They still draw back up to 7 afterward,
+     * which only matters if their hand was halved (HALVE_LETTERS) since their last turn.
+     */
     public void pass(Player player) {
         if (!player.equals(getCurrentPlayer())) throw new InvalidMoveException("It is not your turn");
+        letterBag.drawTiles(player);
         scorelessTurns++;
         completeTurn();
     }
@@ -170,7 +190,7 @@ public class Game {
         if (new HashSet<>(tiles).size() != tiles.size()) {
             throw new InvalidMoveException("The same tile was chosen twice");
         }
-        if (!player.getHand().containsAll(tiles)) throw new InvalidMoveException("Those tiles aren't in your hand");
+        if (!new HashSet<>(player.getHand()).containsAll(tiles)) throw new InvalidMoveException("Those tiles aren't in your hand");
 
         player.getHand().removeAll(tiles);
         letterBag.drawTiles(player);
@@ -192,6 +212,18 @@ public class Game {
 
     public Player getCurrentPlayer() {
         return isP1sTurn ? p1 : p2;
+    }
+
+    public Player getOpponent(Player player) {
+        return player.equals(p1) ? p2 : p1;
+    }
+
+    /**
+     * Whether a tile placed this move sits on a square with this effect. Only new tiles count:
+     * an effect square isn't used up, but a tile already sitting on it doesn't fire it again.
+     */
+    private boolean coversEffect(Submission submission, BoardSquareEffect effect) {
+        return submission.getPositions().stream().anyMatch(position -> board.getEffect(position) == effect);
     }
 
     /** Turns any blanks in a failed move back into blanks, so they return to the hand as TileFactory.BLANK. */

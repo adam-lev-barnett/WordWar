@@ -2,9 +2,13 @@ package org.words.wordwar.board;
 
 
 import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embeddable;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Transient;
+import org.words.wordwar.exceptions.InvalidBoardSquareException;
 import org.words.wordwar.exceptions.InvalidMoveException;
 import org.words.wordwar.mechanics.pieceplacement.Direction;
 import org.words.wordwar.mechanics.turn.Submission;
@@ -29,10 +33,29 @@ public class GameBoard {
     @CollectionTable(name = "board_tiles")
     private List<TilePlacement> placedTiles = new ArrayList<>();
 
+    // Squares whose effect has been used up: they play as plain squares. Stored, since the layout is rebuilt from code
+    @ElementCollection
+    @CollectionTable(name = "board_used_up_squares")
+    private Set<BoardPosition> usedUpSquares = new HashSet<>();
+
+    // Which layout the squares come from. Stored, so a loaded game rebuilds the same board
+    @Enumerated(EnumType.STRING)
+    @Column(name = "board_layout")
+    private BoardLayout layout;
+
     /** Rows and columns on the board. */
     public static final int SIZE = 15;
 
     public static final BoardPosition CENTER = new BoardPosition(7, 7);
+
+    /** The standard board. Also used by JPA, which then loads the stored layout over it. */
+    public GameBoard() {
+        this(BoardLayout.STANDARD);
+    }
+
+    public GameBoard(BoardLayout layout) {
+        this.layout = layout;
+    }
 
     /** The grid. Built from the layout and stored tiles the first time it's needed after a load. */
     private BoardSquare[][] getSquares() {
@@ -40,158 +63,27 @@ public class GameBoard {
         return gameBoard;
     }
 
-    /** Builds the grid: the fixed layout plus every stored tile. */
+    /** Builds the grid: the fixed layout, minus any used-up effects, plus every stored tile. */
     private BoardSquare[][] rebuildSquares() {
         BoardSquare[][] squares = buildLayout();
+        for (BoardPosition position : usedUpSquares) {
+            makePlain(squares[position.row()][position.col()]);
+        }
         for (TilePlacement placement : placedTiles) {
             squares[placement.position().row()][placement.position().col()].setTile(placement.tile());
         }
         return squares;
     }
 
-    // Hard-coded dimensions for now to mimic Scrabble board
-    private static BoardSquare[][] buildLayout() {
-        BoardSquare[][] gameBoard = new BoardSquare[15][15];
-
-        gameBoard[0][0] = new BoardSquare(TRIPLE_WORD_SCORE);
-        gameBoard[0][1] = new BoardSquare(PLAIN);
-        gameBoard[0][2] = new BoardSquare(PLAIN);
-        gameBoard[0][3] = new BoardSquare(PLAY_TWO);
-        gameBoard[0][4] = new BoardSquare(PLAIN);
-        gameBoard[0][5] = new BoardSquare(PLAIN);
-        gameBoard[0][6] = new BoardSquare(PLAIN);
-        gameBoard[0][7] = new BoardSquare(REMOVE_WORD);
-        gameBoard[0][8] = new BoardSquare(PLAIN);
-        gameBoard[0][9] = new BoardSquare(PLAIN);
-        gameBoard[0][10] = new BoardSquare(PLAIN);
-        gameBoard[0][11] = new BoardSquare(PLAY_TWO);
-        gameBoard[0][12] = new BoardSquare(PLAIN);
-        gameBoard[0][13] = new BoardSquare(PLAIN);
-        gameBoard[0][14] = new BoardSquare(TRIPLE_WORD_SCORE);
-
-        gameBoard[1][0] = new BoardSquare(PLAIN);
-        gameBoard[1][1] = new BoardSquare(PLAIN);
-        gameBoard[1][2] = new BoardSquare(PLAIN);
-        gameBoard[1][3] = new BoardSquare(PLAIN);
-        gameBoard[1][4] = new BoardSquare(PLAIN);
-        gameBoard[1][5] = new BoardSquare(TRIPLE_LETTER_SCORE);
-        gameBoard[1][6] = new BoardSquare(PLAIN);
-        gameBoard[1][7] = new BoardSquare(PLAIN);
-        gameBoard[1][8] = new BoardSquare(PLAIN);
-        gameBoard[1][9] = new BoardSquare(TRIPLE_LETTER_SCORE);
-        gameBoard[1][10] = new BoardSquare(PLAIN);
-        gameBoard[1][11] = new BoardSquare(PLAIN);
-        gameBoard[1][12] = new BoardSquare(PLAIN);
-        gameBoard[1][13] = new BoardSquare(PLAIN);
-        gameBoard[1][14] = new BoardSquare(PLAIN);
-
-        gameBoard[2][0] = new BoardSquare(PLAIN);
-        gameBoard[2][1] = new BoardSquare(PLAIN);
-        gameBoard[2][2] = new BoardSquare(DOUBLE_WORD_SCORE);
-        gameBoard[2][3] = new BoardSquare(PLAIN);
-        gameBoard[2][4] = new BoardSquare(PLAIN);
-        gameBoard[2][5] = new BoardSquare(PLAIN);
-        gameBoard[2][6] = new BoardSquare(DOUBLE_LETTER_SCORE);
-        gameBoard[2][7] = new BoardSquare(PLAIN);
-        gameBoard[2][8] = new BoardSquare(DOUBLE_LETTER_SCORE);
-        gameBoard[2][9] = new BoardSquare(PLAIN);
-        gameBoard[2][10] = new BoardSquare(PLAIN);
-        gameBoard[2][11] = new BoardSquare(PLAIN);
-        gameBoard[2][12] = new BoardSquare(DOUBLE_WORD_SCORE);
-        gameBoard[2][13] = new BoardSquare(PLAIN);
-        gameBoard[2][14] = new BoardSquare(PLAIN);
-
-        gameBoard[3][0] = new BoardSquare(PLAY_TWO);
-        gameBoard[3][1] = new BoardSquare(PLAIN);
-        gameBoard[3][2] = new BoardSquare(PLAIN);
-        gameBoard[3][3] = new BoardSquare(HALVE_LETTERS);
-        gameBoard[3][4] = new BoardSquare(PLAIN);
-        gameBoard[3][5] = new BoardSquare(PLAIN);
-        gameBoard[3][6] = new BoardSquare(PLAIN);
-        gameBoard[3][7] = new BoardSquare(PLAY_TWO);
-        gameBoard[3][8] = new BoardSquare(PLAIN);
-        gameBoard[3][9] = new BoardSquare(PLAIN);
-        gameBoard[3][10] = new BoardSquare(PLAIN);
-        gameBoard[3][11] = new BoardSquare(HALVE_LETTERS);
-        gameBoard[3][12] = new BoardSquare(PLAIN);
-        gameBoard[3][13] = new BoardSquare(PLAIN);
-        gameBoard[3][14] = new BoardSquare(PLAY_TWO);
-
-        gameBoard[4][0] = new BoardSquare(PLAIN);
-        gameBoard[4][1] = new BoardSquare(PLAIN);
-        gameBoard[4][2] = new BoardSquare(PLAIN);
-        gameBoard[4][3] = new BoardSquare(PLAIN);
-        gameBoard[4][4] = new BoardSquare(DOUBLE_WORD_SCORE);
-        gameBoard[4][5] = new BoardSquare(PLAIN);
-        gameBoard[4][6] = new BoardSquare(PLAIN);
-        gameBoard[4][7] = new BoardSquare(PLAIN);
-        gameBoard[4][8] = new BoardSquare(PLAIN);
-        gameBoard[4][9] = new BoardSquare(PLAIN);
-        gameBoard[4][10] = new BoardSquare(DOUBLE_WORD_SCORE);
-        gameBoard[4][11] = new BoardSquare(PLAIN);
-        gameBoard[4][12] = new BoardSquare(PLAIN);
-        gameBoard[4][13] = new BoardSquare(PLAIN);
-        gameBoard[4][14] = new BoardSquare(PLAIN);
-
-        gameBoard[5][0] = new BoardSquare(PLAIN);
-        gameBoard[5][1] = new BoardSquare(TRIPLE_LETTER_SCORE);
-        gameBoard[5][2] = new BoardSquare(PLAIN);
-        gameBoard[5][3] = new BoardSquare(PLAIN);
-        gameBoard[5][4] = new BoardSquare(PLAIN);
-        gameBoard[5][5] = new BoardSquare(TRIPLE_LETTER_SCORE);
-        gameBoard[5][6] = new BoardSquare(PLAIN);
-        gameBoard[5][7] = new BoardSquare(PLAIN);
-        gameBoard[5][8] = new BoardSquare(PLAIN);
-        gameBoard[5][9] = new BoardSquare(TRIPLE_LETTER_SCORE);
-        gameBoard[5][10] = new BoardSquare(PLAIN);
-        gameBoard[5][11] = new BoardSquare(PLAIN);
-        gameBoard[5][12] = new BoardSquare(PLAIN);
-        gameBoard[5][13] = new BoardSquare(TRIPLE_LETTER_SCORE);
-        gameBoard[5][14] = new BoardSquare(PLAIN);
-
-        gameBoard[6][0] = new BoardSquare(PLAIN);
-        gameBoard[6][1] = new BoardSquare(PLAIN);
-        gameBoard[6][2] = new BoardSquare(DOUBLE_LETTER_SCORE);
-        gameBoard[6][3] = new BoardSquare(PLAIN);
-        gameBoard[6][4] = new BoardSquare(PLAIN);
-        gameBoard[6][5] = new BoardSquare(PLAIN);
-        gameBoard[6][6] = new BoardSquare(DOUBLE_LETTER_SCORE);
-        gameBoard[6][7] = new BoardSquare(PLAIN);
-        gameBoard[6][8] = new BoardSquare(DOUBLE_LETTER_SCORE);
-        gameBoard[6][9] = new BoardSquare(PLAIN);
-        gameBoard[6][10] = new BoardSquare(PLAIN);
-        gameBoard[6][11] = new BoardSquare(PLAIN);
-        gameBoard[6][12] = new BoardSquare(DOUBLE_LETTER_SCORE);
-        gameBoard[6][13] = new BoardSquare(PLAIN);
-        gameBoard[6][14] = new BoardSquare(PLAIN);
-
-        gameBoard[7][0] = new BoardSquare(TILE_SWAP);
-        gameBoard[7][1] = new BoardSquare(PLAIN);
-        gameBoard[7][2] = new BoardSquare(PLAIN);
-        gameBoard[7][3] = new BoardSquare(PLAY_TWO);
-        gameBoard[7][4] = new BoardSquare(PLAIN);
-        gameBoard[7][5] = new BoardSquare(PLAIN);
-        gameBoard[7][6] = new BoardSquare(PLAIN);
-        gameBoard[7][7] = new BoardSquare(DOUBLE_WORD_SCORE); // CENTER OF BOARD
-        gameBoard[7][8] = new BoardSquare(PLAIN);
-        gameBoard[7][9] = new BoardSquare(PLAIN);
-        gameBoard[7][10] = new BoardSquare(PLAIN);
-        gameBoard[7][11] = new BoardSquare(REMOVE_WORD);
-        gameBoard[7][12] = new BoardSquare(PLAIN);
-        gameBoard[7][13] = new BoardSquare(PLAIN);
-        gameBoard[7][14] = new BoardSquare(TILE_SWAP);
-
-        // Mirror top of board. Each square needs its own BoardSquare object: copying the row array
-        // would share squares between mirrored rows, so a tile placed on row 8 would also appear on row 6.
-        int j = 6;
-        for (int i = 8; i < gameBoard.length && j >= 0; i++) {
-            for (int k = 0; k < gameBoard[j].length; k++) {
-                gameBoard[i][k] = new BoardSquare(gameBoard[j][k].getEffect());
+    /** A fresh grid of empty squares with this board's layout. Every square is its own object. */
+    private BoardSquare[][] buildLayout() {
+        BoardSquare[][] squares = new BoardSquare[SIZE][SIZE];
+        for (int row = 0; row < SIZE; row++) {
+            for (int col = 0; col < SIZE; col++) {
+                squares[row][col] = new BoardSquare(layout.getEffect(row, col));
             }
-            j--;
         }
-
-        return gameBoard;
+        return squares;
     }
 
 
@@ -323,6 +215,29 @@ public class GameBoard {
         for (BoardPosition position : positions) {
             getSquare(position).setTile(null);
             placedTiles.removeIf(placement -> placement.position().equals(position));
+        }
+    }
+
+    /** Empties every square (NUKE). The next move is a first move again. */
+    public void removeAllTiles() {
+        for (TilePlacement placement : placedTiles) {
+            getSquare(placement.position()).setTile(null);
+        }
+        placedTiles.clear();
+    }
+
+    /** Turns a square's effect off for the rest of the game: it plays as a plain square from now on. */
+    public void useUpSquare(BoardPosition position) {
+        usedUpSquares.add(position);
+        makePlain(getSquare(position));
+    }
+
+    private static void makePlain(BoardSquare square) {
+        try {
+            square.setEffect(PLAIN);
+        } catch (InvalidBoardSquareException e) {
+            // Can't happen: PLAIN isn't null
+            throw new IllegalStateException(e);
         }
     }
 

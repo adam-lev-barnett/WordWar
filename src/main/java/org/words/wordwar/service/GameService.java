@@ -13,20 +13,24 @@ import org.words.wordwar.exceptions.BadTurnException;
 import org.words.wordwar.exceptions.InvalidMoveException;
 import org.words.wordwar.exceptions.InvalidTileException;
 import org.words.wordwar.game.Game;
+import org.words.wordwar.game.GameHistory;
 import org.words.wordwar.mechanics.turn.Submission;
 import org.words.wordwar.mechanics.turn.TilePlacement;
 import org.words.wordwar.player.Player;
+import org.words.wordwar.repository.GameHistoryRepository;
 import org.words.wordwar.repository.GameRepository;
 import org.words.wordwar.repository.UserRepository;
 import org.words.wordwar.tiles.LetterTile;
 import org.words.wordwar.tiles.TileFactory;
 import org.words.wordwar.user.User;
-import org.words.wordwar.web.dto.CreateGameRequest;
-import org.words.wordwar.web.dto.GameStateResponse;
-import org.words.wordwar.web.dto.MoveRequest;
+import org.words.wordwar.dto.CreateGameRequest;
+import org.words.wordwar.dto.ExchangeRequest;
+import org.words.wordwar.dto.GameHistoryResponse;
+import org.words.wordwar.dto.GameStateResponse;
+import org.words.wordwar.dto.HandResponse;
+import org.words.wordwar.dto.MoveRequest;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -43,69 +47,156 @@ public class GameService {
     private final GameRepository gameRepository;
     private final SimpMessagingTemplate messagingTemplate;
     private final UserRepository userRepository;
+    private final GameHistoryRepository gameHistoryRepository;
     private static final Logger LOGGER = LoggerFactory.getLogger(GameService.class);
 
-    public GameService(GameRepository gameRepository, SimpMessagingTemplate messagingTemplate, UserRepository userRepository) {
+    public GameService(GameRepository gameRepository, SimpMessagingTemplate messagingTemplate,
+                       UserRepository userRepository, GameHistoryRepository gameHistoryRepository) {
         this.gameRepository = gameRepository;
         this.messagingTemplate = messagingTemplate;
         this.userRepository = userRepository;
+        this.gameHistoryRepository = gameHistoryRepository;
     }
 
-    public UUID createGame(CreateGameRequest request) {
-        List<Player> players = createPlayersFromUsers(request);
-        Game newGame = new Game(players.getFirst(), players.getLast());
+    /** The logged-in user creates the game against the opponent they name. The creator is player 1 and moves first. */
+    public UUID createGame(String creatorName, CreateGameRequest request) {
+        if (request.opponent() == null || request.opponent().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing opponent");
+        }
+        if (request.opponent().equals(creatorName)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You can't play against yourself");
+        }
+
+        Player creator = new Player(findUser(creatorName));
+        Player opponent = new Player(findUser(request.opponent()));
+        Game newGame = new Game(creator, opponent);
         gameRepository.save(newGame);
         return newGame.getId();
     }
 
-    /** Validates UserRepository contains users with the given usernames and converts them to Player objects for game creation*/
-    private List<Player> createPlayersFromUsers(CreateGameRequest request) {
-        User user1 = userRepository
-                .findByUsername(request.player1())
+    private User findUser(String username) {
+        return userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Could not find user with username " + request.player1()));
-
-        User user2 = userRepository
-                .findByUsername(request.player2())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Could not find user with username " + request.player2()));
-
-        Player p1 = new Player(user1);
-        Player p2 = new Player(user2);
-
-        return Arrays.asList(p1, p2);
+                        HttpStatus.NOT_FOUND, "Could not find user with username " + username));
     }
 
+    /** A game in progress, for its two players only. */
     @Transactional(readOnly = true)
-    public GameStateResponse getGameState(UUID gameId) {
-        return GameStateResponse.buildResponse(getGame(gameId));
+    public GameStateResponse getGameState(UUID gameId, String playerName) {
+        Game game = getGame(gameId);
+        getPlayer(game, playerName);
+        return GameStateResponse.buildResponse(game);
+    }
+
+    /** A finished game, for its two players only. */
+    @Transactional(readOnly = true)
+    public GameHistoryResponse getGameHistory(UUID gameId, String playerName) {
+        GameHistory history = gameHistoryRepository.findById(gameId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No finished game with id " + gameId));
+        if (!history.hasPlayer(playerName)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, playerName + " was not a player in this game");
+        }
+        return GameHistoryResponse.buildResponse(history);
+    }
+
+    /** The requesting player's own hand. Either player can ask at any time, not only on their turn. */
+    @Transactional(readOnly = true)
+    public HandResponse getHand(UUID gameId, String playerName) {
+        return HandResponse.buildResponse(getPlayer(getGame(gameId), playerName));
     }
 
     public GameStateResponse submitMove(UUID gameId, String playerName, MoveRequest move) {
         Game game = getGame(gameId);
+        Player currentPlayer = getCurrentPlayer(game, playerName);
 
-        if (playerName == null || playerName.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing player name");
-        }
-
-        Player currentPlayer = game.getCurrentPlayer();
-        if (currentPlayer == null) {
-            LOGGER.warn("Game {} has no current player", gameId);
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Current player not found");
-        }
-        if (!currentPlayer.getName().equals(playerName)) {
-            throw new BadTurnException("Player " + playerName + " is not the same as current player: " + currentPlayer.getName());
-        }
-
-        // TODO: build a Submission: each placement's handIndex -> that player's LetterTile, at BoardPosition(row, col)
         Submission submission = buildSubmission(move, currentPlayer);
         game.submitMove(currentPlayer, submission);
 
         GameStateResponse response = GameStateResponse.buildResponse(getGame(gameId));
         broadcast(gameId, response);
         return response;
+    }
+
+    public GameStateResponse pass(UUID gameId, String playerName) {
+        Game game = getGame(gameId);
+        Player currentPlayer = getCurrentPlayer(game, playerName);
+
+        game.pass(currentPlayer);
+
+        GameStateResponse response = GameStateResponse.buildResponse(game);
+        broadcast(gameId, response);
+        return response;
+    }
+
+    public GameStateResponse exchangeTiles(UUID gameId, String playerName, ExchangeRequest request) {
+        Game game = getGame(gameId);
+        Player currentPlayer = getCurrentPlayer(game, playerName);
+
+        // Each handIndex -> that player's own LetterTile. Game.exchangeTiles rejects an empty list
+        // and the same tile chosen twice
+        List<LetterTile> hand = currentPlayer.getHand();
+        List<Integer> handIndexes = request.handIndexes() == null ? List.of() : request.handIndexes();
+        List<LetterTile> tiles = new ArrayList<>();
+        for (int handIndex : handIndexes) {
+            if (handIndex < 0 || handIndex >= hand.size()) {
+                throw new InvalidMoveException("No tile at hand position " + handIndex);
+            }
+            tiles.add(hand.get(handIndex));
+        }
+        game.exchangeTiles(currentPlayer, tiles);
+
+        GameStateResponse response = GameStateResponse.buildResponse(game);
+        broadcast(gameId, response);
+        return response;
+    }
+
+    /**
+     * Deleting a user: each game they're playing in ends at once, and the opponent wins.
+     * Call before the user is deleted, while their players still exist.
+     */
+    public void forfeitAllGames(User user) {
+        for (Game game : gameRepository.findAllByUser(user)) {
+            Player leavingPlayer = game.getP1().getUser().getId().equals(user.getId()) ? game.getP1() : game.getP2();
+            endGame(game, game.getOpponent(leavingPlayer));
+        }
+    }
+
+    /**
+     * Ends a game: the result goes into both users' GameRecords, the game is saved as a GameHistory,
+     * then the live game is deleted along with its players.
+     */
+    private void endGame(Game game, Player winner) {
+        winner.getUser().getRecord().addWin();
+        game.getOpponent(winner).getUser().getRecord().addLoss();
+        gameHistoryRepository.save(GameHistory.of(game, winner));
+        gameRepository.delete(game);
+    }
+
+    /** The player named in the request, as long as it's their turn. */
+    private Player getCurrentPlayer(Game game, String playerName) {
+        if (playerName == null || playerName.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing player name");
+        }
+
+        Player currentPlayer = game.getCurrentPlayer();
+        if (currentPlayer == null) {
+            LOGGER.warn("Game {} has no current player", game.getId());
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Current player not found");
+        }
+        if (!currentPlayer.getName().equals(playerName)) {
+            throw new BadTurnException("Player " + playerName + " is not the same as current player: " + currentPlayer.getName());
+        }
+        return currentPlayer;
+    }
+
+    /** The player named in the request, whoever's turn it is. */
+    private Player getPlayer(Game game, String playerName) {
+        if (playerName == null || playerName.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing player name");
+        }
+        if (game.getP1().getName().equals(playerName)) return game.getP1();
+        if (game.getP2().getName().equals(playerName)) return game.getP2();
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, playerName + " is not a player in this game");
     }
 
     private static @NonNull Submission buildSubmission(MoveRequest move, Player currentPlayer) {

@@ -44,7 +44,7 @@ public class TurnProcessorImpl implements TurnProcessor {
         List<FormedWord> words = board.placeMove(submission);
         List<BoardPosition> placed = submission.getPositions();
 
-        // Which squares are new: used for the connection check and for bonuses
+        // Which squares are new; used to ensure words are connected and to hold bonuses
         Set<BoardPosition> newPlacements = new HashSet<>(placed);
 
         if (firstMove) {

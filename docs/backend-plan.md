@@ -19,14 +19,14 @@ What's left to build on the back end, in the order it can be built. Each phase l
 
 - **The real score is `Game.p1Score` / `p2Score`.** `Player` has no score.
 - **Player 1 (the game's creator) moves first.**
-- **Joining starts simple:** the creator names an opponent and the game starts right away. The creator's own name comes from who sent the request (the `X-Player` header for now, the logged-in user later), not from the request body. Invites and a lobby come later (Phase 7).
-- **The rest of the back end includes:** saving games in the database, real login (Spring Security), and resign/forfeit. Turn time limits are out of scope.
-- **Moves arrive over REST, and state goes out over WebSocket** (`/topic/games/{gameId}`). The player is identified by the `X-Player` header until login exists.
+- **Joining starts simple:** the creator names an opponent and the game starts right away. The creator's own name comes from who sent the request (the logged-in user), not from the request body. Invites and a lobby come later (Phase 7).
+- **The rest of the back end includes:** saving games in the database, real login (Google OAuth 2 or phone numbers; no passwords), and resign/forfeit. Turn time limits are out of scope.
+- **Moves arrive over REST, and state goes out over WebSocket** (`/topic/games/{gameId}`). The player is the logged-in user (the JWT's subject).
 - **An invalid submission doesn't use up the turn.** The tiles go back to the hand and the player tries again (the board has already been rolled back).
 - **Resigning is an automatic loss** for the player who resigns and a win for the opponent, whatever the scores.
 - **A blank in a failed move goes back to being a blank** (`TileFactory.BLANK`, `'#'`) when it returns to the hand.
 - **Games are saved as JPA entities.**
-- **The turn rules live in `Game`** (and the classes it's made of). `GameService` only translates requests into game objects (game ID → `Game`, `X-Player` → `Player`, `handIndex` → `LetterTile`), then saves and broadcasts.
+- **The turn rules live in `Game`** (and the classes it's made of). `GameService` only translates requests into game objects (game ID → `Game`, logged-in user → `Player`, `handIndex` → `LetterTile`), then saves and broadcasts.
 
 ---
 
@@ -75,15 +75,17 @@ These block a playable game.
 - [ ] **Final scoring:**
   - Each player subtracts the value of the tiles left in their hand.
   - A player who went out adds the other player's remaining tile values.
-- [ ] **Reach each player's `User`:** `Player` keeps only the username, so the end of the game can't get to a `GameRecord` yet. Either link `Player` to its `User` (`@ManyToOne`) or look the user up by name through `UserRepository`.
+- [x] **Reach each player's `User`:** `Player` keeps only the username, so the end of the game can't get to a `GameRecord` yet. Either link `Player` to its `User` (`@ManyToOne`) or look the user up by name through `UserRepository`.
 - [ ] **Result:** the higher score wins, and equal scores are a draw. Update each `User`'s `GameRecord` (`addWin` / `addLoss` / `addDraw`).
 - [ ] **Resign / forfeit:** a player can give up on any turn. The game ends right away as an automatic loss for them and a win for the opponent, whatever the scores (`addLoss` / `addWin`).
 - [ ] **Game status** (in progress / finished, the winner). Reject actions on a finished game.
+- [x] **Deleting a user:** their `Player`s are deleted with them (`User.players` cascades), and each of their unfinished games ends with the opponent winning (`addWin`). Each game is saved as a `GameHistory` and then deleted, so nothing points at the deleted players.
+- [ ] **Game history:** a game that ends normally or by resign goes through the same `GameService.endGame`: `GameRecord`s, then a `GameHistory`, then the live game is deleted. Draws need `endGame` to take no winner.
 
 ## Phase 4: The API (fill in the scaffold)
 
-- [ ] **`POST /api/games`**:
-  - The creator comes from `X-Player`, and the request body names only the opponent. Change `CreateGameRequest` from `player1`/`player2` to just `opponent`.
+- [x] **`POST /api/games`**:
+  - The creator is the logged-in user, and the request body names only the opponent. Change `CreateGameRequest` from `player1`/`player2` to just `opponent`.
   - Creates the `Game`, deals the hands and returns the `gameId`.
 - [ ] **`GameStateResponse`:** board tiles and effects, both names and scores, whose turn it is, the number of tiles left in the bag, and the game status. **No hands**, because this goes to both players.
 - [ ] **`GET /api/games/{gameId}/hand`**: the requesting player's own hand (the only way to see it).
@@ -98,8 +100,12 @@ These block a playable game.
 
 ## Phase 5: Real login (Spring Security)
 
-- [ ] Add `spring-boot-starter-security`. Users register and log in, and passwords are stored hashed (`PasswordEncoder`).
-- [ ] Replace the `X-Player` header with the logged-in user everywhere. Secure the WebSocket connection too, so only the game's players can subscribe to its topic.
+- [x] **WordWar's own JWTs** (`security` package): `POST /api/auth/login` returns a token (HS256, subject = username, 7 days by default; `wordwar.jwt.*` in `application.properties`). Every other request sends `Authorization: Bearer <token>`.
+- [x] Replace the `X-Player` header with the logged-in user everywhere. Secure the WebSocket connection too, so only the game's players can subscribe to its topic (token on STOMP CONNECT, checked in `StompAuthInterceptor`).
+- [x] **Who can do what:** only a game's two players can see it, live (`GET /api/games/{gameId}`) or finished (`/history`). Users can delete only their own account.
+- [ ] **Admins** can delete any account (`UserService.deleteUser` has a `TODO`).
+- [ ] **Proving who you are:** today knowing a username is enough to log in (`AuthService.login`). Replace it with Google OAuth 2 (check the Google ID token, then issue a WordWar token) or phone numbers (a code sent by SMS). No passwords.
+- [ ] **Set `wordwar.jwt.secret`** (outside the repo) once the database survives restarts; until then a new key is made on every start.
 
 ## Phase 6: Save games in the database
 

@@ -3,12 +3,12 @@ package org.words.wordwar.user;
 import org.words.wordwar.game.Game;
 import jakarta.persistence.*;
 import org.words.wordwar.player.GameRecord;
+import org.words.wordwar.player.Player;
 
 import java.util.HashSet;
 import java.util.Set;
 
 @Entity
-// USER is a reserved word in H2
 @Table(name = "users")
 public class User {
     @Id
@@ -24,6 +24,14 @@ public class User {
     @ManyToMany
     @JoinTable(name = "user_active_games")
     private Set<Game> activeGames;
+
+    @OneToMany(
+            mappedBy = "user",
+            cascade = CascadeType.ALL,
+            fetch=FetchType.LAZY,
+            orphanRemoval = true
+    )
+    private Set<Player> players;
 
     public User() {}
 

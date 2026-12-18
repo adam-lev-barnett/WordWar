@@ -119,18 +119,6 @@ public class GameBoardTest {
     // ---------- Board layout ----------
 
     @Test
-    void constructor_mirroredRowsHaveSameEffects() {
-        // Rows 8-14 mirror rows 6-0
-        for (int row = 0; row <= 6; row++) {
-            for (int col = 0; col < 15; col++) {
-                assertEquals(board.getEffect(new BoardPosition(row, col)),
-                        board.getEffect(new BoardPosition(14 - row, col)),
-                        "row " + row + " and row " + (14 - row) + " differ at col " + col);
-            }
-        }
-    }
-
-    @Test
     void constructor_mirroredRowsAreSeparateSquares() {
         // A tile placed on row 8 must not appear on row 6
         board.placeMove(submission(at('A', 8, 3)));

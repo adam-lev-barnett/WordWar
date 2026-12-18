@@ -18,9 +18,11 @@ public enum BoardSquareEffect {
     TILE_SWAP,
     /** Player must remove any word on the board regardless of how it affects other words*/
     REMOVE_WORD,
-    /** Player chooses another player who has to discard three tiles and not draw again until the end of their next turn*/
+    /** Half the tiles in the opponent's hand (rounded down) are removed at random*/
     HALVE_LETTERS,
     /** Player can play two valid words connected to each other; player does not draw more tiles between words*/
-    PLAY_TWO
+    PLAY_TWO,
+    /** Every tile on the board is removed from the game, including the move that fired it. Used up after it fires*/
+    NUKE
 
 }

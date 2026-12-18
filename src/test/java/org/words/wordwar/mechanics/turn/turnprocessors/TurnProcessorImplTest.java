@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * Point values: A, E, N, O, T = 1, C = 3, H = 4.
  * Squares used below: (7,7) center = double word, (8,8) = double letter, (9,9) = triple letter,
- * (10,10) and (14,0) = double/triple word. Everything else used is plain.
+ * (10,10) and (0,0) = double/triple word. Everything else used is plain.
  */
 public class TurnProcessorImplTest {
 
@@ -224,10 +224,10 @@ public class TurnProcessorImplTest {
 
     @Test
     void score_tripleWord_triplesWholeWord() {
-        // AT along the bottom edge, then C on the triple word corner (14,0) makes CAT
-        setUpBoard(at('A', 14, 1), at('T', 14, 2));
+        // AT along the top edge, then C on the triple word corner (0,0) makes CAT
+        setUpBoard(at('A', 0, 1), at('T', 0, 2));
 
-        TurnResult result = play(at('C', 14, 0));
+        TurnResult result = play(at('C', 0, 0));
 
         assertEquals(15, result.points()); // (C3 + A1 + T1) x 3
     }

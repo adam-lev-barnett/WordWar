@@ -1,4 +1,4 @@
-package org.words.wordwar.web.dto;
+package org.words.wordwar.dto;
 
 import java.util.List;
 

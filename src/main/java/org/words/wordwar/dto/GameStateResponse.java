@@ -1,4 +1,4 @@
-package org.words.wordwar.web.dto;
+package org.words.wordwar.dto;
 
 import org.words.wordwar.board.BoardPosition;
 import org.words.wordwar.board.BoardSquareEffect;

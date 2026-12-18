@@ -42,6 +42,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-websocket</artifactId>
         </dependency>
+        <!-- Login: WordWar signs and checks its own JWTs (Spring Security's resource server, Nimbus JOSE) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+        </dependency>
         <!-- Embedded in-memory database so JPA can start; data is lost on restart -->
         <dependency>
             <groupId>com.h2database</groupId>
