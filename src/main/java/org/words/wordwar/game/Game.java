@@ -52,9 +52,9 @@ public class Game {
     // Whose turn it is. Stored, so it survives saving and loading; getCurrentPlayer() turns it into a Player
     private boolean isP1sTurn;
 
-    // Passes, exchanges and 0-point moves in a row, by either player. Any move that scores resets it.
-    // Six in a row ends the game
-    private int scorelessTurns;
+    // Passes in a row, by either player. A move or an exchange resets it, whatever it scores.
+    // Three in a row will end the game (not enforced yet: see docs/backend-plan.md, Phase 3)
+    private int consecutivePasses;
 
     // For JPA
     protected Game() {}
@@ -144,8 +144,8 @@ public class Game {
             if (isP1sTurn) addP1Points(result.points());
             else addP2Points(result.points());
 
-            if (result.points() == 0) scorelessTurns++;
-            else scorelessTurns = 0;
+            // Even a move worth 0 points isn't a pass
+            consecutivePasses = 0;
 
             //& Draw new tiles
             //! Player has to draw tiles before swapping hands effect happens. This call won't
@@ -169,7 +169,7 @@ public class Game {
     public void pass(Player player) {
         if (!player.equals(getCurrentPlayer())) throw new InvalidMoveException("It is not your turn");
         letterBag.drawTiles(player);
-        scorelessTurns++;
+        consecutivePasses++;
         completeTurn();
     }
 
@@ -201,13 +201,13 @@ public class Game {
             throw new IllegalStateException(e);
         }
 
-        scorelessTurns++;
+        consecutivePasses = 0;
         completeTurn();
     }
 
-    /** Scoreless turns in a row: passes, exchanges and 0-point moves. */
-    public int getScorelessTurns() {
-        return scorelessTurns;
+    /** Passes in a row, by either player. Exchanges and 0-point moves don't count, and end the run. */
+    public int getConsecutivePasses() {
+        return consecutivePasses;
     }
 
     public Player getCurrentPlayer() {
