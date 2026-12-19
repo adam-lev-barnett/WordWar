@@ -10,7 +10,7 @@ What's left to build on the back end, in the order it can be built. Each phase l
 
 A full game can be played through the API, from sign-up to a recorded result. `GameApiTest` plays it over real HTTP and WebSocket.
 
-Not done: three special effects (Phase 8, waiting for rules), real login (Phase 5), a database that survives restarts (Phase 6), and invites and matchmaking (Phase 7).
+Not done: three special effects (Phase 8, waiting for rules), real login (Phase 5), and invites and matchmaking (Phase 7).
 
 ## Decisions made
 
@@ -100,13 +100,14 @@ These block a playable game.
 - [x] **Who can do what:** only a game's two players can see it, live (`GET /api/games/{gameId}`) or finished (`/history`). Users can delete only their own account.
 - [ ] **Admins** can delete any account (`UserService.deleteUser` has a `TODO`).
 - [ ] **Proving who you are:** today knowing a username is enough to log in (`AuthService.login`). Replace it with Google OAuth 2 (check the Google ID token, then issue a WordWar token) or phone numbers (a code sent by SMS). No passwords.
-- [ ] **Set `wordwar.jwt.secret`** (outside the repo) once the database survives restarts; until then a new key is made on every start.
+- [x] **Set `wordwar.jwt.secret`** outside the repo: it goes in `local.properties`. Without it, a new key is made on every start.
 
 ## Phase 6: Save games in the database
 
 - [x] **Map the game as JPA entities:** `Game`, `Player` (with its hand), `GameBoard` (only its placed tiles; the layout is rebuilt in code), the `LetterBag`, and the tiles. Everything is under `org.words.wordwar`, so JPA finds them without extra configuration.
 - [x] Replace `GameService`'s in-memory map with a Spring Data repository (`GameRepository`).
-- [ ] **H2 in-memory loses everything on restart.** For games to survive a restart, switch to a file-based H2 database or a real database (e.g. PostgreSQL).
+- [x] **Games survive a restart:** H2 saves to a file in `data/`. Tests still use an in-memory database.
+- [ ] **Before a public release:** move to a server database (e.g. PostgreSQL) with migrations (e.g. Flyway), because `ddl-auto=update` can't change existing columns.
 - [x] A player can list their games: `GET /api/games` (active) and `/api/games/history` (finished). These use queries; `User.activeGames` is unused.
 
 ## Phase 7: More ways to join a game
