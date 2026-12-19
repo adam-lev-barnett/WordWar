@@ -47,7 +47,7 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
         </dependency>
-        <!-- Embedded in-memory database so JPA can start; data is lost on restart -->
+        <!-- Embedded database, saved to a file in data/. Tests use one in memory -->
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>

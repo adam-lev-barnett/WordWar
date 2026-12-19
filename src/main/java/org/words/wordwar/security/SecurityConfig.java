@@ -78,8 +78,7 @@ public class SecurityConfig {
 
     /**
      * The key that signs and checks tokens, from wordwar.jwt.secret (Base64). With no secret set, a new
-     * random key is made on every start, so tokens stop working after a restart. That costs nothing
-     * while the H2 database also forgets every user on restart.
+     * random key is made on every start, so a restart logs everyone out.
      */
     @Bean
     public SecretKey jwtSigningKey(@Value("${wordwar.jwt.secret:}") String secret) {

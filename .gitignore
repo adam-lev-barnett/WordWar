@@ -15,6 +15,10 @@ target/
 # Logs
 *.log
 
+# Saved users and games, and this machine's settings (login key)
+/data/
+/local.properties
+
 # Personal notes
 gitguide.md
 /CLAUDE.md
